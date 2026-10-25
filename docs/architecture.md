@@ -1,0 +1,213 @@
+# Jikidō — Architecture
+
+How Jikidō is built, for someone deciding whether to run it or contribute to it. The README says
+what it does; this says how the parts fit.
+
+---
+
+## The shape
+
+One Python service in one container. It serves the page, accepts pushes from other machines, owns
+the task lists, and runs the checker and readers itself. Everything it writes lives in one data
+folder.
+
+```text
+        browser                                  other machines
+           │                                          │
+     reverse proxy (LAN / VPN only)                   │  POST /push/<kind>/<name>  (token)
+           │                                          │
+  ┌────────▼──────────────────────────────────────────▼──────────┐
+  │  JIKIDŌ                                                       │
+  │                                                               │
+  │  THE BAR ─────── type → filter (in browser) → Enter → item    │
+  │                  no match → SearXNG                           │
+  │  THE PAGE ────── header · act-now pane · grid of panes        │
+  │                  edit mode (password)                         │
+  │  THE LISTS ───── tasks.md: add · tick · edit · daily reset    │
+  │  THE WATCH ───── checker · Komodo reader · Kuma reader ·      │
+  │                  pushed reports · staleness                   │
+  │                  → one state per subject: ok / yellow / red   │
+  │  THE INTAKE ──── validates pushes, keeps the last good copy   │
+  │                                                               │
+  │  data folder: page.yaml · tasks.md · messages.txt · icons/ ·  │
+  │               inventory/ · reports/ · docs/                   │
+  └───────────────────────────────────────────────────────────────┘
+       reads, never writes: Komodo API · Kuma /metrics · Open-Meteo
+```
+
+---
+
+## The parts
+
+### The bar
+
+The page loads with the cursor in the bar and the full item list already in the page. Typing
+filters in the browser with no request to the server. Enter opens the top match.
+
+Matching is fixed: exact name, then name prefix, then substring, ties alphabetical. There is no
+ranking by use. Enter opens the top match before you look at it, so the top match must not drift.
+
+No match sends the text to SearXNG. Input beginning with `!` skips matching and goes to SearXNG
+directly, so its bangs work. The page also accepts `?q=<text>` and runs the same rule, which lets
+a browser's address bar use Jikidō as its search engine.
+
+### The page
+
+- **Header.** Logo, greeting by time of day, date (links to a calendar you set), weather from
+  Open-Meteo fetched by the server, and an optional daily message. The header is the same every
+  day; the quiet rule applies to status, not to it.
+- **Act-now pane.** Fixed above the grid. Cannot be moved, hidden or dismissed. Lists every red
+  subject with what is wrong, since when and what to do. Absent when empty.
+- **The grid.** Jikidō sets the columns, spacing and type. You choose which panes go where and in
+  what order. Panes snap into columns; there is no free placement.
+- **Pane types.**
+
+  | Pane | Shows | Absent when |
+  |---|---|---|
+  | Group | services and bookmarks you picked, each with icon and host | never; you remove it |
+  | List | one section of `tasks.md` | the list is empty |
+  | Maintenance | every yellow subject | nothing is yellow |
+  | Report | one pushed report | it has nothing to say |
+  | New services | inventory services not yet placed; running stacks Komodo sees that no inventory row names | nothing is waiting |
+
+- **Colour on items.** Red and yellow colour the item's name in place. Nothing moves or animates.
+  No green.
+- **Edit mode.** A toggle. Drag, add and remove panes, pick group members by checkbox, choose
+  icons, edit bookmarks, header settings and messages.
+- **New services.** Each entry can be placed in a group or dismissed. Dismissals are stored by a
+  stable key, so they survive restarts. A stack with no inventory row can only be dismissed; to
+  add it, add it to your inventory, and it comes back as an unplaced service.
+
+### The lists
+
+`tasks.md` is a markdown checklist; each `##` section is one list pane. The page and any text
+editor are both editors.
+
+- **No lost edits.** Every write from the page carries what the page last read. If the file has
+  changed since, the write is refused and the pane reloads.
+- **Daily reset.** Once a day: items marked daily return unticked, ticked one-offs are removed,
+  unticked one-offs carry over. A reset missed while the service was down runs on start.
+- **Generated items.** Reporters can add items to a list. They render in a different tone, cannot
+  be ticked or edited, and are not written into `tasks.md`.
+
+### The watch
+
+Every source becomes one current state per subject (a service, a host, a reporter):
+
+| State | Shows as |
+|---|---|
+| ok | nothing |
+| yellow | yellow name, line in the maintenance pane |
+| red | red name, line in the act-now pane |
+
+| Source | Gives |
+|---|---|
+| Checker (built in) | does each service answer through the proxy; does each host answer a ping |
+| Komodo reader (optional) | container and stack state, server reachability: the *why* |
+| Kuma reader (optional) | up and down of Kuma monitors |
+| Pushed reports | whatever the reporter knows, with its own action |
+
+- **State over events.** Every source is current state, refreshed on a schedule. A restart loses
+  nothing.
+- **Severity.** Reports say ok, warn or fail; warn is yellow, fail is red. Checker failures are
+  red. Kuma down is red; Kuma monitors covered by a direct reporter can be skipped so nothing
+  appears twice.
+- **Silence.** A reporter that misses twice its declared interval turns yellow.
+- **What to do.** Jikidō does not diagnose. The action line comes from the reporter's own action,
+  else a note you wrote on the item, else a where-to-look line built from the host, container and
+  a link to it in Komodo or Dozzle.
+- **Host down.** Every service on an unreachable host turns red in place; act-now shows one line
+  for the host.
+
+### The intake
+
+`POST /push/<kind>/<name>`, with a token.
+
+| Kind | Carries | Used for |
+|---|---|---|
+| `inventory` | your inventory files | the items on the page, the checker's targets |
+| `report` | a report document | yellow and red, report panes, generated list items |
+| `pages` | a set of static HTML pages with their paths | served read-only under `/docs/`, links intact |
+
+Every push is validated. A bad push is refused with a reason and the last good copy stays in use.
+Jikidō always starts from its data folder, so it works when every sender is unavailable.
+
+---
+
+## Data
+
+### The data folder
+
+```text
+data/
+  page.yaml            header, panes and order, groups, icons, bookmarks, notes,
+                       dismissed, Kuma skip list                      — page + hand
+  tasks.md             lists, one per ## section                      — page + hand
+  messages.txt         daily messages                                 — page + hand
+  icons/               your own icons, SVG or PNG                     — page + hand
+  inventory/           last good pushed inventory                     — intake only
+  reports/<name>.json  last good report per reporter, time received   — intake only
+  docs/                pushed static pages                            — intake only
+```
+
+Jikidō writes nowhere else. Secrets (edit password, push token, Komodo and Kuma keys) live in a
+`.env` beside the compose file, never in the data folder.
+
+### Inventory and page
+
+The inventory says what a service is: host, port, container, whether to check it, whether it has
+a UI. `page.yaml` says how it appears: which pane, what order, which icon, what note. Groups exist
+only on the page. Bookmarks are not inventory and live in `page.yaml`.
+
+`page.yaml` can also define services directly, with a URL and an optional check, for someone with
+no inventory to push.
+
+### A report
+
+| Field | Meaning |
+|---|---|
+| reporter | who sent it |
+| expected every | how often the next one should arrive |
+| entries | each: **subject** (service or host name), **state** (ok / warn / fail), **problem**, **action**, optional **link** |
+| received | set by Jikidō |
+
+### `tasks.md`
+
+```markdown
+## Today
+- [ ] stretch #daily
+- [ ] call the plumber
+
+## Projects next
+- [ ] write the README
+```
+
+### `messages.txt`
+
+Entries separated by a line of `---`. A last line beginning `— ` is the attribution.
+
+---
+
+## Why it is built this way
+
+**A small service, not a static page.** A push API, panes arranged from the page, editable lists
+with a daily reset, and reporters on other machines are all writes. One process is simpler to run
+than a static site, a sidecar API and a timer.
+
+**Server-rendered, with HTMX.** The server is the only thing that knows state; panes are Jinja2
+templates refreshed every thirty seconds. Typing is the one thing that must not wait on the
+network, so the filter runs in the browser with Alpine.js.
+
+**Python.** Distribution is a Docker image whatever the language, which removes the usual case
+for a single binary. Python carries the strictest verification stack the author runs: ruff, mypy
+strict, pytest, 90% coverage.
+
+**Three sources for state.** The checker tests the path the user actually takes and covers what
+is not in Docker. Komodo explains container failures. Kuma holds push monitors the others cannot
+see. Only the checker is required.
+
+**Push, not webhook or pull.** A webhook from a git host needs Jikidō reachable from the internet,
+which it never is. Pulling needs a checkout and credentials on the Jikidō host. Pushing uses the
+same intake as everything else.
+
+**Polling state, not receiving alerts.** Current state survives restarts. Event streams do not.
