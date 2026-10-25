@@ -105,3 +105,4 @@ data/
 
 # One deployer's private names for scripts/sweep.py; never committed
 .sweep-names
+!deploy.env.example
