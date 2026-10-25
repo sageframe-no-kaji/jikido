@@ -101,7 +101,14 @@ Python 3.12+ with uv. FastAPI serves the pages and the push API. Jinja2 renders 
 
 ## Development
 
-*Build instructions appear here with the first code.* Python with uv. ruff, mypy strict and pytest with a 90% coverage floor run as pre-commit hooks.
+```bash
+uv sync --all-groups
+uv run pre-commit install
+uv run pytest
+uv run jikido            # serves on :8000
+```
+
+ruff, mypy strict and pytest with a 90% coverage floor run as pre-commit hooks. A sweep refuses private addresses, token-shaped strings and any name listed in a local, gitignored `.sweep-names`.
 
 ## Privacy
 

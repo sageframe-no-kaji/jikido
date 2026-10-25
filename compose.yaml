@@ -1,0 +1,13 @@
+# The deployment-specific settings (host port, dataset path) live in .env and in a
+# gitignored compose.override.yaml on the host.
+services:
+  jikido:
+    build: .
+    image: jikido:local
+    container_name: jikido
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${JIKIDO_PORT:-8000}:8000"
+    volumes:
+      - "${JIKIDO_DATA_PATH:-./data}:/data"

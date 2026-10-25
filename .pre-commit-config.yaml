@@ -1,0 +1,51 @@
+# .pre-commit-config.yaml
+#
+# Install hooks: `pre-commit install`
+# Run manually:  `pre-commit run --all-files`
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-added-large-files
+        args: ['--maxkb=1024']
+      - id: check-merge-conflict
+      - id: detect-private-key
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.7.4
+    hooks:
+      - id: ruff-format
+      - id: ruff
+        args: [--fix]
+
+  - repo: local
+    hooks:
+      # Run from the project env so mypy sees FastAPI's and the tests' real types.
+      - id: mypy
+        name: mypy
+        entry: uv run mypy src tests scripts
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: pytest
+        name: pytest
+        entry: uv run pytest -q
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      # Success criterion 8: nothing that ships names a private address, host or token.
+      # ho-process/ is excluded until ho-12 decides what happens to it at publish.
+      - id: sweep
+        name: sweep for addresses, hostnames and tokens
+        entry: uv run python scripts/sweep.py
+        language: system
+        # test_sweep.py holds the sweep's own example addresses.
+        exclude: ^tests/test_sweep\.py$
+        files: ^(README\.md|docs/|defaults/|src/|tests/|scripts/|Dockerfile|compose\.yaml|\.env\.example)

@@ -1,0 +1,8 @@
+# Only the package, the lockfile and the defaults go into the image.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!defaults/
+**/__pycache__
