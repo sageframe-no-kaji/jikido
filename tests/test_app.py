@@ -1,15 +1,13 @@
-"""The empty page and the health route."""
+"""The page, the health route, settings and the entry point."""
+
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from jikido import __main__ as entry
 from jikido.app import create_app
-
-
-@pytest.fixture
-def client() -> TestClient:
-    return TestClient(create_app())
+from jikido.config import Settings
 
 
 def test_page_renders_empty(client: TestClient) -> None:
@@ -23,8 +21,21 @@ def test_health(client: TestClient) -> None:
 
 
 def test_no_api_docs(client: TestClient) -> None:
-    assert client.get("/docs").status_code == 404
     assert client.get("/openapi.json").status_code == 404
+    assert client.get("/redoc").status_code == 404
+
+
+def test_settings_from_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("JIKIDO_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("JIKIDO_PUSH_TOKEN", "")
+    settings = Settings.from_env()
+    assert settings.data_dir == tmp_path
+    assert settings.push_token is None
+
+
+def test_create_app_reads_env_by_default(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("JIKIDO_DATA_DIR", str(tmp_path))
+    assert TestClient(create_app()).get("/health").status_code == 200
 
 
 def test_main_reads_host_and_port(monkeypatch: pytest.MonkeyPatch) -> None:
