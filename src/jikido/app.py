@@ -1,31 +1,53 @@
 """The FastAPI application: one process serves the page, the push API and pushed pages."""
 
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+import httpx
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from jikido import docs, intake
+from jikido import docs, intake, views
 from jikido.config import Settings
+from jikido.page import PageStore
+from jikido.weather import Weather
 
-TEMPLATES_DIR = Path(__file__).parent / "templates"
+PACKAGE_DIR = Path(__file__).parent
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Build the application against one dataset."""
+def create_app(
+    settings: Settings | None = None, client: httpx.AsyncClient | None = None
+) -> FastAPI:
+    """Build the application against one dataset; client is the outbound HTTP client."""
     settings = settings or Settings.from_env()
-    app = FastAPI(title="Jikidō", docs_url=None, redoc_url=None, openapi_url=None)
-    templates = Jinja2Templates(directory=TEMPLATES_DIR)
+    store = PageStore(settings.data_dir / "page.yaml")
+    weather = Weather(lambda: store.load()[0].header, client or httpx.AsyncClient())
 
-    @app.get("/", response_class=HTMLResponse)
-    def page(request: Request) -> HTMLResponse:
-        return templates.TemplateResponse(request, "page.html")
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        task = asyncio.create_task(weather.run())
+        yield
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        await weather.client.aclose()
+
+    app = FastAPI(
+        title="Jikidō", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
+    )
+    app.state.weather = weather
+    templates = Jinja2Templates(directory=PACKAGE_DIR / "templates")
 
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    app.mount("/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static")
+    app.include_router(views.make_router(settings, store, weather, templates))
     app.include_router(intake.make_router(settings))
     app.include_router(docs.make_router(settings))
     return app

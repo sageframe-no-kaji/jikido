@@ -1,0 +1,106 @@
+"""Items: everything the page can show or launch, from `page.yaml` and the pushed inventory.
+
+An inventory row launches at the page's URL pattern when it has `launcher: true` and a `name`.
+Tunnel rows follow the same pattern: their `name` is the public hostname. A row with no `name`
+has no address a browser can use, so it can sit in a group as plain text but is not launchable.
+"""
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import cast
+from urllib.parse import urlsplit
+
+from jikido.inventory import InventoryError, Service, ServicesFile, validate
+from jikido.page import Links, Page
+
+
+@dataclass(frozen=True)
+class Item:
+    key: str
+    title: str
+    url: str | None
+    host: str | None
+
+
+@dataclass(frozen=True)
+class GroupView:
+    title: str
+    items: list[Item]
+
+
+@dataclass(frozen=True)
+class Catalog:
+    """Every known item by key, the grid resolved to items, and what could not be resolved."""
+
+    items: dict[str, Item]
+    columns: list[list[GroupView]]
+    notices: list[str]
+
+    def launchable(self) -> list[Item]:
+        """Items the bar can open."""
+        return [item for item in self.items.values() if item.url is not None]
+
+
+def launch_url(service: Service, links: Links) -> str | None:
+    """Where a service opens, or None when it has no address by name."""
+    if not service.launcher or not service.name or service.status != "active":
+        return None
+    if "{domain}" in links.pattern and not links.domain:
+        return None
+    return links.pattern.replace("{name}", service.name).replace("{domain}", links.domain or "")
+
+
+def load_services(data_dir: Path) -> tuple[dict[str, Service], list[str]]:
+    """The last pushed services.yaml; no file means no inventory."""
+    path = data_dir / "inventory" / "services.yaml"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}, []
+    try:
+        model = cast(ServicesFile, validate("services", text))
+    except InventoryError as exc:
+        return {}, [str(exc)]
+    return model.services, []
+
+
+def build(page: Page, services: dict[str, Service]) -> Catalog:
+    """Resolve the page against the inventory. Page entries win a key they share with it."""
+    notices: list[str] = []
+    items: dict[str, Item] = {}
+    for key, service in services.items():
+        items[key] = Item(
+            key=key,
+            title=page.titles.get(key) or service.name or key,
+            url=launch_url(service, page.links),
+            host=service.host,
+        )
+    for key, bookmark in page.bookmarks.items():
+        if key in items:
+            notices.append(f"page.yaml: bookmark {key!r} has the same key as a service")
+        items[key] = Item(
+            key=key,
+            title=page.titles.get(key) or bookmark.title,
+            url=bookmark.url,
+            host=urlsplit(bookmark.url).hostname,
+        )
+    for key, own in page.services.items():
+        if key in items:
+            notices.append(f"page.yaml: service {key!r} has the same key as another item")
+        items[key] = Item(
+            key=key,
+            title=page.titles.get(key) or own.title,
+            url=own.url,
+            host=own.host or urlsplit(own.url).hostname,
+        )
+    columns: list[list[GroupView]] = []
+    for column in page.columns:
+        views: list[GroupView] = []
+        for group in column:
+            known = [items[key] for key in group.items if key in items]
+            for key in group.items:
+                if key not in items:
+                    notices.append(f"page.yaml: group {group.group!r} names unknown item {key!r}")
+            views.append(GroupView(title=group.group, items=known))
+        columns.append(views)
+    return Catalog(items=items, columns=columns, notices=notices)

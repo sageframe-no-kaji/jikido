@@ -1,0 +1,92 @@
+"""Items: launch URLs from the inventory, page entries, and the grid resolved against both."""
+
+from pathlib import Path
+
+import pytest
+
+from jikido.inventory import Service
+from jikido.items import build, launch_url, load_services
+from jikido.page import Links, parse
+
+LINKS = Links(domain="example.net")
+
+
+def service(**fields: object) -> Service:
+    return Service.model_validate({"host": "box", "status": "active", **fields})
+
+
+@pytest.mark.parametrize(
+    ("fields", "url"),
+    [
+        ({"name": "paperless"}, "https://paperless.example.net"),
+        ({"name": "baserow", "tunnel": True}, "https://baserow.example.net"),
+        ({"name": "redirect", "launcher": False}, None),
+        ({"port": 1883}, None),
+        ({"name": "old", "status": "retired"}, None),
+    ],
+)
+def test_launch_url(fields: dict[str, object], url: str | None) -> None:
+    assert launch_url(service(**fields), LINKS) == url
+
+
+def test_launch_url_needs_a_domain_only_if_the_pattern_does() -> None:
+    assert launch_url(service(name="a"), Links()) is None
+    assert launch_url(service(name="a"), Links(pattern="http://{name}.lan")) == "http://a.lan"
+
+
+def test_load_services(tmp_path: Path) -> None:
+    assert load_services(tmp_path) == ({}, [])
+    inventory = tmp_path / "inventory"
+    inventory.mkdir()
+    (inventory / "services.yaml").write_text("services:\n  a: {host: box, status: active}\n")
+    services, notices = load_services(tmp_path)
+    assert list(services) == ["a"] and notices == []
+    (inventory / "services.yaml").write_text("services:\n  a: {status: active}\n")
+    services, notices = load_services(tmp_path)
+    assert services == {} and "services.a.host" in notices[0]
+
+
+def test_build() -> None:
+    page = parse(
+        """
+links: {domain: example.net}
+columns:
+  - - group: Work
+      items: [box-paperless, vine, mqtt, ghost]
+  - - group: Home
+      items: [printer]
+bookmarks:
+  vine: {title: Amazon Vine, url: https://www.example.com/vine}
+services:
+  printer: {title: Printer, url: http://printer.example.net}
+titles:
+  box-paperless: Paperless
+"""
+    )
+    services = {
+        "box-paperless": service(name="paperless"),
+        "mqtt": service(port=1883),
+    }
+    catalog = build(page, services)
+    work, home = catalog.columns[0][0], catalog.columns[1][0]
+    assert [i.title for i in work.items] == ["Paperless", "Amazon Vine", "mqtt"]
+    assert work.items[0].url == "https://paperless.example.net"
+    assert work.items[0].host == "box"
+    assert work.items[1].host == "www.example.com"
+    assert work.items[2].url is None
+    assert home.items[0].host == "printer.example.net"
+    assert catalog.notices == ["page.yaml: group 'Work' names unknown item 'ghost'"]
+    assert [i.key for i in catalog.launchable()] == ["box-paperless", "vine", "printer"]
+
+
+def test_page_entries_win_a_shared_key() -> None:
+    page = parse(
+        """
+bookmarks: {a: {title: Bookmark A, url: https://a.example.com}}
+services: {a: {title: Own A, url: https://own.example.com, host: here}}
+"""
+    )
+    catalog = build(page, {"a": service(name="a")})
+    assert catalog.items["a"].title == "Own A"
+    assert catalog.items["a"].host == "here"
+    assert len(catalog.notices) == 2

@@ -1,0 +1,149 @@
+"""`page.yaml`: how the page looks. Header, links, the grid of group panes, bookmarks.
+
+The file is edited by hand until edit mode exists, so a bad edit must not take the page down.
+`PageStore` keeps the last good parse and reports what is wrong with the current file.
+"""
+
+import re
+from pathlib import Path
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import yaml
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+REFUSED_SCHEMES = frozenset({"javascript", "data", "vbscript"})
+
+
+class Strict(BaseModel):
+    """Unknown fields are refused, so a typo in a hand edit is reported, not ignored."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class Header(Strict):
+    name: str | None = None
+    logo: str | None = None
+    calendar: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    units: Literal["metric", "imperial"] = "metric"
+    timezone: str = "UTC"
+    messages: bool = True
+
+    @field_validator("timezone")
+    @classmethod
+    def known_zone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"unknown time zone {value!r}") from exc
+        return value
+
+    @property
+    def zone(self) -> ZoneInfo:
+        return ZoneInfo(self.timezone)
+
+
+class Links(Strict):
+    domain: str | None = None
+    pattern: str = "https://{name}.{domain}"
+    search: str | None = None
+
+    @field_validator("pattern")
+    @classmethod
+    def names_the_service(cls, value: str) -> str:
+        if "{name}" not in value:
+            raise ValueError("pattern must contain {name}")
+        return value
+
+    @field_validator("search")
+    @classmethod
+    def takes_a_query(cls, value: str | None) -> str | None:
+        if value is not None and "{query}" not in value:
+            raise ValueError("search must contain {query}")
+        return value
+
+
+def link(value: str) -> str:
+    """A URL as written by hand: `example.com/x` gains https://; script schemes are refused."""
+    value = value.strip()
+    match = SCHEME.match(value)
+    if match is None:
+        return f"https://{value}"
+    if match.group(0)[:-1].lower() in REFUSED_SCHEMES:
+        raise ValueError(f"refused URL scheme in {value!r}")
+    return value
+
+
+Url = Annotated[str, AfterValidator(link)]
+
+
+class Bookmark(Strict):
+    title: str
+    url: Url
+
+
+class PageService(Strict):
+    """A service defined on the page, for anyone with no inventory to push."""
+
+    title: str
+    url: Url
+    host: str | None = None
+    check: bool = True
+
+
+class Group(Strict):
+    group: str
+    items: list[str] = []
+
+
+class Page(Strict):
+    header: Header = Field(default_factory=Header)
+    links: Links = Field(default_factory=Links)
+    columns: list[list[Group]] = []
+    bookmarks: dict[str, Bookmark] = {}
+    services: dict[str, PageService] = {}
+    titles: dict[str, str] = {}
+
+
+def parse(text: str) -> Page:
+    """Parse page.yaml; raise ValueError with every problem named by its path."""
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise ValueError(f"not valid YAML: {exc}") from exc
+    if data is None:
+        return Page()
+    if not isinstance(data, dict):
+        raise ValueError("must be a mapping at the top level")
+    try:
+        return Page.model_validate(data)
+    except ValidationError as exc:
+        problems = [
+            f"{'.'.join(str(part) for part in err['loc'])}: {err['msg']}" for err in exc.errors()
+        ]
+        raise ValueError("; ".join(problems)) from exc
+
+
+class PageStore:
+    """Reads page.yaml on every call; a bad file falls back to the last good parse."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._good = Page()
+
+    def load(self) -> tuple[Page, list[str]]:
+        """The page to render, and notices about the file (empty when it is fine)."""
+        try:
+            text = self.path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return Page(), []
+        except (OSError, UnicodeDecodeError) as exc:
+            return self._good, [f"page.yaml: cannot read: {exc}"]
+        try:
+            self._good = parse(text)
+        except ValueError as exc:
+            return self._good, [f"page.yaml: {exc}; showing the last good version"]
+        return self._good, []

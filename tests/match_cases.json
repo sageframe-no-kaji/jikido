@@ -1,0 +1,30 @@
+{
+  "search": "https://search.example.net/search?q={query}",
+  "items": [
+    {"key": "vine", "title": "Amazon Vine", "url": "https://www.example.com/vine", "host": "www.example.com"},
+    {"key": "paperless", "title": "Paperless", "url": "https://paperless.example.net", "host": "box"},
+    {"key": "paperless-ai", "title": "Paperless-AI", "url": "https://paperless-ai.example.net", "host": "box"},
+    {"key": "chat", "title": "Open WebUI", "url": "https://chat.example.net", "host": "box"},
+    {"key": "calibre", "title": "Calibre Web", "url": "https://calibre.example.net", "host": "box"},
+    {"key": "cloud", "title": "Cloudflare", "url": "https://dash.example.com", "host": "dash.example.com"},
+    {"key": "b-dup", "title": "Twin", "url": "https://b.example.net", "host": null},
+    {"key": "a-dup", "title": "twin", "url": "https://a.example.net", "host": null},
+    {"key": "mqtt", "title": "mqtt", "url": null, "host": "box"}
+  ],
+  "cases": [
+    {"query": "ama", "rank": ["vine"], "resolve": "https://www.example.com/vine"},
+    {"query": "AMA", "rank": ["vine"], "resolve": "https://www.example.com/vine"},
+    {"query": "paperless", "rank": ["paperless", "paperless-ai"], "resolve": "https://paperless.example.net"},
+    {"query": "pap", "rank": ["paperless", "paperless-ai"], "resolve": "https://paperless.example.net"},
+    {"query": "web", "rank": ["calibre", "chat"], "resolve": "https://calibre.example.net"},
+    {"query": "cl", "rank": ["cloud"], "resolve": "https://dash.example.com"},
+    {"query": "  vine  ", "rank": ["vine"], "resolve": "https://www.example.com/vine"},
+    {"query": "twin", "rank": ["a-dup", "b-dup"], "resolve": "https://a.example.net"},
+    {"query": "mqtt", "rank": [], "resolve": "https://search.example.net/search?q=mqtt"},
+    {"query": "paperless budget", "rank": [], "resolve": "https://search.example.net/search?q=paperless+budget"},
+    {"query": "!sist falcon", "rank": [], "resolve": "https://search.example.net/search?q=%21sist+falcon"},
+    {"query": "it's (a) test*", "rank": [], "resolve": "https://search.example.net/search?q=it%27s+%28a%29+test%2A"},
+    {"query": "", "rank": [], "resolve": null},
+    {"query": "   ", "rank": [], "resolve": null}
+  ]
+}

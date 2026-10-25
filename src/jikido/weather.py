@@ -1,0 +1,115 @@
+"""Weather from Open-Meteo, fetched by the server every half hour so the browser never calls out.
+
+The location comes from `page.yaml`. A failed fetch keeps the last good reading.
+"""
+
+import asyncio
+import contextlib
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import httpx
+
+from jikido.page import Header
+
+API = "https://api.open-meteo.com/v1/forecast"
+INTERVAL_SECONDS = 30 * 60
+
+# WMO weather interpretation codes, as Open-Meteo documents them.
+CODES: dict[int, str] = {
+    0: "clear",
+    1: "mostly clear",
+    2: "partly cloudy",
+    3: "overcast",
+    45: "fog",
+    48: "fog",
+    51: "light drizzle",
+    53: "drizzle",
+    55: "heavy drizzle",
+    56: "freezing drizzle",
+    57: "freezing drizzle",
+    61: "light rain",
+    63: "rain",
+    65: "heavy rain",
+    66: "freezing rain",
+    67: "freezing rain",
+    71: "light snow",
+    73: "snow",
+    75: "heavy snow",
+    77: "snow grains",
+    80: "showers",
+    81: "showers",
+    82: "heavy showers",
+    85: "snow showers",
+    86: "snow showers",
+    95: "thunderstorm",
+    96: "thunderstorm, hail",
+    99: "thunderstorm, hail",
+}
+
+
+@dataclass(frozen=True)
+class Reading:
+    temperature: float
+    high: float
+    low: float
+    sky: str
+    unit: str
+    where: tuple[float, float]
+
+
+def params(header: Header, where: tuple[float, float]) -> dict[str, str | float]:
+    imperial = header.units == "imperial"
+    return {
+        "latitude": where[0],
+        "longitude": where[1],
+        "current": "temperature_2m,weather_code",
+        "daily": "temperature_2m_max,temperature_2m_min",
+        "temperature_unit": "fahrenheit" if imperial else "celsius",
+        "timezone": header.timezone,
+        "forecast_days": 1,
+    }
+
+
+def read(body: object, header: Header, where: tuple[float, float]) -> Reading:
+    """A Reading from Open-Meteo's JSON; KeyError, TypeError or IndexError if it is not one."""
+    if not isinstance(body, dict):
+        raise TypeError("expected a JSON object")
+    current, daily = body["current"], body["daily"]
+    return Reading(
+        temperature=float(current["temperature_2m"]),
+        high=float(daily["temperature_2m_max"][0]),
+        low=float(daily["temperature_2m_min"][0]),
+        sky=CODES.get(int(current["weather_code"]), ""),
+        unit="°F" if header.units == "imperial" else "°C",
+        where=where,
+    )
+
+
+class Weather:
+    """The current reading, refreshed by `run()` from wherever `page.yaml` says."""
+
+    def __init__(self, header: Callable[[], Header], client: httpx.AsyncClient) -> None:
+        self.header = header
+        self.client = client
+        self.current: Reading | None = None
+
+    async def refresh(self) -> None:
+        """Fetch once. No location clears the reading; a failure keeps the last one."""
+        header = self.header()
+        if header.latitude is None or header.longitude is None:
+            self.current = None
+            return
+        where = (header.latitude, header.longitude)
+        try:
+            response = await self.client.get(API, params=params(header, where), timeout=10)
+            response.raise_for_status()
+            self.current = read(response.json(), header, where)
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
+            return
+
+    async def run(self) -> None:  # pragma: no cover - an endless loop; refresh() is tested
+        while True:
+            with contextlib.suppress(Exception):
+                await self.refresh()
+            await asyncio.sleep(INTERVAL_SECONDS)

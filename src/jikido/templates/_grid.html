@@ -1,0 +1,24 @@
+<div class="grid" style="--columns: {{ columns|length or 1 }}">
+  {% for column in columns %}
+  <div class="column">
+    {% for group in column %}
+    <section class="pane">
+      <h2>{{ group.title }}</h2>
+      <ul>
+        {% for item in group.items %}
+        <li>
+          {% if item.url %}<a href="{{ item.url }}">{% else %}<span class="plain">{% endif %}
+            <span class="glyph" aria-hidden="true"></span>
+            <span class="title">{{ item.title }}</span>
+            {% if item.host %}<span class="host">{{ item.host }}</span>{% endif %}
+          {% if item.url %}</a>{% else %}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{% for notice in notices %}<p class="notice">{{ notice }}</p>{% endfor %}
+<script type="application/json" id="jikido-items">{{ bar_items|tojson }}</script>

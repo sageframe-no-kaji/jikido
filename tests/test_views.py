@@ -1,0 +1,195 @@
+"""The page: header, grid, the bar's item list, `?q=`, partials and icons."""
+
+import json
+import re
+from datetime import UTC, datetime
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from fastapi.templating import Jinja2Templates
+from fastapi.testclient import TestClient
+
+from jikido import views
+from jikido.app import PACKAGE_DIR, create_app
+from jikido.config import Settings
+from jikido.page import PageStore
+from jikido.views import greeting
+from jikido.weather import Reading, Weather
+
+PAGE = """\
+header:
+  name: Ada
+  logo: logo.svg
+  calendar: https://calendar.example.com/
+  timezone: Europe/London
+  latitude: 51.5
+  longitude: -0.1
+links:
+  domain: example.net
+  search: https://search.example.net/search?q={query}
+columns:
+  - - group: Work
+      items: [box-paperless, vine]
+  - - group: Elsewhere
+      items: [mqtt]
+bookmarks:
+  vine: {title: Amazon Vine, url: https://www.example.com/vine}
+titles:
+  box-paperless: Paperless
+"""
+
+SERVICES = """\
+services:
+  box-paperless: {host: box, status: active, name: paperless}
+  mqtt: {host: box, status: active, port: 1883}
+"""
+
+
+@pytest.fixture
+def dataset(settings: Settings) -> Path:
+    data = settings.data_dir
+    (data / "inventory").mkdir(parents=True)
+    (data / "inventory" / "services.yaml").write_text(SERVICES)
+    (data / "page.yaml").write_text(PAGE)
+    (data / "messages.txt").write_text("Check the seedlings.\n\n— Garden notebook\n")
+    (data / "icons").mkdir()
+    (data / "icons" / "logo.svg").write_text("<svg/>")
+    return data
+
+
+def bar_items(html: str) -> list[dict[str, object]]:
+    found = re.search(r'<script type="application/json" id="jikido-items">(.*?)</script>', html)
+    assert found is not None
+    items: list[dict[str, object]] = json.loads(found.group(1))
+    return items
+
+
+@pytest.mark.parametrize(
+    ("hour", "words"),
+    [(4, "night"), (5, "morning"), (12, "afternoon"), (17, "evening"), (22, "night")],
+)
+def test_greeting(hour: int, words: str) -> None:
+    assert greeting(hour) == f"Good {words}"
+
+
+def test_page(client: TestClient, dataset: Path) -> None:
+    html = client.get("/").text
+    assert re.search(r"Good \w+, Ada", html)
+    assert '<a href="https://calendar.example.com/">' in html
+    assert 'src="/icons/logo.svg"' in html
+    assert "Check the seedlings." in html and "Garden notebook" in html
+    assert '<a href="https://paperless.example.net">' in html
+    assert '<span class="host">box</span>' in html
+    assert 'class="plain"' in html  # mqtt: in a group, not launchable
+    assert 'data-search="https://search.example.net/search?q={query}"' in html
+    assert [i["key"] for i in bar_items(html)] == ["box-paperless", "vine"]
+
+
+def test_empty_dataset_renders(client: TestClient) -> None:
+    html = client.get("/").text
+    assert re.search(r"Good \w+</p>", html)
+    assert bar_items(html) == []
+
+
+def test_every_asset_is_served_here(client: TestClient, dataset: Path) -> None:
+    html = client.get("/").text
+    assets = re.findall(r'<(?:script|link|img)\b[^>]*?(?:src|href)="([^"]+)"', html)
+    assert assets
+    for asset in assets:
+        assert asset.startswith("/"), asset
+        assert client.get(asset).status_code == 200, asset
+
+
+def test_messages_off(client: TestClient, dataset: Path) -> None:
+    (dataset / "page.yaml").write_text(PAGE.replace("  name: Ada\n", "  messages: false\n"))
+    assert "Check the seedlings." not in client.get("/").text
+
+
+@pytest.mark.parametrize(
+    ("query", "location"),
+    [
+        ("pap", "https://paperless.example.net"),
+        ("ama", "https://www.example.com/vine"),
+        ("paperless budget", "https://search.example.net/search?q=paperless+budget"),
+        ("!sist falcon", "https://search.example.net/search?q=%21sist+falcon"),
+    ],
+)
+def test_query_redirects(client: TestClient, dataset: Path, query: str, location: str) -> None:
+    response = client.get("/", params={"q": query}, follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == location
+
+
+def test_query_without_search_renders_the_page(client: TestClient, dataset: Path) -> None:
+    (dataset / "page.yaml").write_text(PAGE.replace("  search:", "  # search:"))
+    response = client.get("/", params={"q": "nothing"}, follow_redirects=False)
+    assert response.status_code == 200
+    assert 'data-query="nothing"' in response.text
+
+
+def test_partials(client: TestClient, dataset: Path) -> None:
+    header = client.get("/partials/header").text
+    assert "Ada" in header and "<html" not in header
+    grid = client.get("/partials/grid").text
+    assert "Amazon Vine" in grid and "<html" not in grid
+    assert bar_items(grid)
+
+
+def test_hand_edit_mistake_keeps_the_page(client: TestClient, dataset: Path) -> None:
+    client.get("/")
+    (dataset / "page.yaml").write_text(PAGE + "colums: []\n")
+    grid = client.get("/partials/grid").text
+    assert "Amazon Vine" in grid
+    assert "colums: Extra inputs are not permitted" in grid
+
+
+def test_weather_shown_for_the_configured_place(settings: Settings, dataset: Path) -> None:
+    body = {
+        "current": {"temperature_2m": 12.6, "weather_code": 3},
+        "daily": {"temperature_2m_max": [14.0], "temperature_2m_min": [8.4]},
+    }
+    mock = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=body))
+    )
+    with TestClient(create_app(settings, client=mock)) as client:
+        header = client.get("/partials/header").text
+        assert "13°C · overcast" in header and "14° / 8°" in header
+
+
+def test_weather_hidden_after_the_place_changes(client: TestClient, dataset: Path) -> None:
+    weather = client.app.state.weather  # type: ignore[attr-defined]  # Starlette types .app as ASGIApp
+    weather.current = Reading(10, 11, 9, "fog", "°C", (51.5, -0.1))
+    assert "fog" in client.get("/partials/header").text
+    weather.current = Reading(10, 11, 9, "fog", "°C", (0.0, 0.0))
+    assert "fog" not in client.get("/partials/header").text
+
+
+def test_icons(client: TestClient, dataset: Path) -> None:
+    icons = dataset / "icons"
+    (icons / ".hidden.svg").write_text("<svg/>")
+    (icons / "notes.txt").write_text("x")
+    response = client.get("/icons/logo.svg")
+    assert response.status_code == 200
+    assert response.headers["content-security-policy"] == "script-src 'none'"
+    for name in [".hidden.svg", "notes.txt", "missing.svg"]:
+        assert client.get(f"/icons/{name}").status_code == 404
+    assert client.get("/icons/..%2Fpage.yaml").status_code == 404
+
+
+def test_clock_uses_the_page_time_zone(settings: Settings, dataset: Path) -> None:
+    store = PageStore(dataset / "page.yaml")
+    app = FastAPI()
+    app.include_router(
+        views.make_router(
+            settings,
+            store,
+            Weather(lambda: store.load()[0].header, httpx.AsyncClient()),
+            Jinja2Templates(directory=PACKAGE_DIR / "templates"),
+            clock=lambda: datetime(2026, 7, 1, 11, 30, tzinfo=UTC),
+        )
+    )
+    header = TestClient(app).get("/partials/header").text
+    assert "Good afternoon, Ada" in header  # 12:30 in London, summer time
+    assert "Wednesday 1 July" in header and "12:30" in header

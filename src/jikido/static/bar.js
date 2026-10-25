@@ -1,0 +1,71 @@
+// The bar: filter the page's items as you type; Enter opens the top match or searches.
+// The rule matches src/jikido/match.py, and both run against tests/match_cases.json.
+// Nothing here calls the server.
+
+function rank(items, query) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [];
+  const tiers = [[], [], []];
+  for (const item of items) {
+    if (item.url === null) continue;
+    const title = item.title.toLowerCase();
+    if (title === needle) tiers[0].push(item);
+    else if (title.startsWith(needle)) tiers[1].push(item);
+    else if (title.includes(needle)) tiers[2].push(item);
+  }
+  const order = (a, b) => {
+    const [x, y] = [a.title.toLowerCase(), b.title.toLowerCase()];
+    if (x !== y) return x < y ? -1 : 1;
+    return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+  };
+  return tiers.flatMap((tier) => tier.sort(order));
+}
+
+// Python's quote_plus: spaces as +, and !'()* escaped too.
+function quotePlus(text) {
+  return encodeURIComponent(text)
+    .replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())
+    .replace(/%20/g, "+");
+}
+
+function resolve(items, query, search) {
+  const text = query.trim();
+  if (!text) return null;
+  if (!text.startsWith("!")) {
+    const ranked = rank(items, text);
+    if (ranked.length) return ranked[0].url;
+  }
+  if (!search) return null;
+  return search.replace("{query}", quotePlus(text));
+}
+
+function bar() {
+  return {
+    q: "",
+    selected: 0,
+    init() {
+      this.q = this.$el.dataset.query || "";
+    },
+    items() {
+      const source = document.getElementById("jikido-items");
+      return source ? JSON.parse(source.textContent) : [];
+    },
+    get results() {
+      return this.q.trim().startsWith("!") ? [] : rank(this.items(), this.q).slice(0, 8);
+    },
+    move(step) {
+      const count = this.results.length;
+      if (count) this.selected = (this.selected + step + count) % count;
+    },
+    go() {
+      const chosen = this.results[this.selected];
+      const url = chosen ? chosen.url : resolve(this.items(), this.q, this.$el.dataset.search);
+      if (url) window.location.href = url;
+    },
+  };
+}
+
+if (typeof module !== "undefined") module.exports = { rank, resolve };
+if (typeof document !== "undefined") {
+  document.addEventListener("alpine:init", () => window.Alpine.data("bar", bar));
+}

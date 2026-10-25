@@ -1,0 +1,88 @@
+/* Jikidō sets the grid, the spacing and the type; page.yaml sets what goes where. */
+
+:root {
+  --ground: #000;
+  --ink: #e6ebf2;
+  --quiet: #6b7280;
+  --rule: #1f2329;
+  --lift: #111418;
+  --gap: 2rem;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--ground);
+}
+
+* { box-sizing: border-box; }
+[x-cloak] { display: none !important; }
+body { margin: 0; }
+main { max-width: 72rem; margin: 0 auto; padding: 3rem 1.5rem 4rem; }
+a { color: inherit; text-decoration: none; }
+a:hover .title, .when a:hover { text-decoration: underline; text-underline-offset: 3px; }
+p { margin: 0; }
+
+/* Header */
+#header { margin-bottom: 2.5rem; }
+.identity { display: flex; gap: 1.25rem; align-items: center; }
+.logo { width: 3rem; height: 3rem; }
+.greeting { font-size: 1.9rem; font-weight: 300; letter-spacing: 0.01em; }
+.when { color: var(--quiet); }
+.when > * + * { margin-left: 0.9rem; }
+.range { margin-left: 0.5rem; }
+.message { margin: 1.5rem 0 0; max-width: 40rem; font-style: italic; color: var(--quiet); }
+.message p { white-space: pre-line; }
+.message footer { font-style: normal; font-size: 0.85em; margin-top: 0.35rem; }
+
+/* The bar */
+.bar { position: relative; margin-bottom: 3rem; }
+.bar input {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  font: inherit;
+  font-size: 1.1rem;
+  color: var(--ink);
+  background: var(--lift);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  outline: none;
+}
+.bar input:focus { border-color: var(--quiet); }
+.results {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  background: var(--lift);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.results a { display: block; padding: 0.35rem 0.9rem; }
+.results .selected { background: var(--rule); }
+
+/* The grid */
+.grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: var(--gap); }
+.column { display: flex; flex-direction: column; gap: var(--gap); }
+.pane h2 {
+  margin: 0 0 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+.pane ul { margin: 0; padding: 0; list-style: none; }
+.pane li a, .pane li .plain { display: flex; align-items: baseline; gap: 0.55rem; padding: 0.18rem 0; min-width: 0; }
+.glyph { flex: none; width: 0.45rem; height: 0.45rem; border: 1px solid var(--quiet); border-radius: 50%; }
+.pane .title { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.host { color: var(--quiet); font-size: 0.85em; }
+.pane .host { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notice { margin-top: 2rem; color: var(--quiet); font-size: 0.85rem; }
+
+@media (max-width: 760px) {
+  main { padding: 1.5rem 1rem 3rem; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
