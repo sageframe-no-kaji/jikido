@@ -125,7 +125,7 @@ Every source becomes one current state per subject (a service, a host, a reporte
 
 | Kind | Carries | Used for |
 |---|---|---|
-| `inventory` | your inventory files | the items on the page, the checker's targets |
+| `inventory` | every `*.yaml` in your inventory directory, nothing else | the items on the page, the checker's targets; all files validated |
 | `report` | a report document | yellow and red, report panes, generated list items |
 | `pages` | a set of static HTML pages with their paths | served read-only under `/docs/`, links intact |
 
