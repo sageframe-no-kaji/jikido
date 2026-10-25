@@ -80,3 +80,22 @@ def test_unknown_code_has_no_words() -> None:
     )
     run(weather)
     assert weather.current is not None and weather.current.sky == ""
+
+
+def test_due_when_the_place_changes_or_the_reading_is_stale() -> None:
+    now = [1000.0]
+    header = [Header()]
+    weather = Weather(
+        lambda: header[0],
+        client(httpx.MockTransport(lambda _: httpx.Response(200, json=BODY))),
+        clock=lambda: now[0],
+    )
+    assert weather.due()
+    run(weather)
+    assert not weather.due()
+    header[0] = HERE
+    assert weather.due()
+    run(weather)
+    assert weather.current is not None and not weather.due()
+    now[0] += 30 * 60
+    assert weather.due()

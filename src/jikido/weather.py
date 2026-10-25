@@ -1,10 +1,12 @@
 """Weather from Open-Meteo, fetched by the server every half hour so the browser never calls out.
 
-The location comes from `page.yaml`. A failed fetch keeps the last good reading.
+The location comes from `page.yaml`, read every minute: a new place or new units fetch at once.
+A failed fetch keeps the last good reading.
 """
 
 import asyncio
 import contextlib
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -14,6 +16,7 @@ from jikido.page import Header
 
 API = "https://api.open-meteo.com/v1/forecast"
 INTERVAL_SECONDS = 30 * 60
+CHECK_SECONDS = 60
 
 # WMO weather interpretation codes, as Open-Meteo documents them.
 CODES: dict[int, str] = {
@@ -89,14 +92,30 @@ def read(body: object, header: Header, where: tuple[float, float]) -> Reading:
 class Weather:
     """The current reading, refreshed by `run()` from wherever `page.yaml` says."""
 
-    def __init__(self, header: Callable[[], Header], client: httpx.AsyncClient) -> None:
+    def __init__(
+        self,
+        header: Callable[[], Header],
+        client: httpx.AsyncClient,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self.header = header
         self.client = client
+        self.clock = clock
         self.current: Reading | None = None
+        self._asked: tuple[object, ...] | None = None
+        self._asked_at = 0.0
+
+    def due(self) -> bool:
+        """A fetch is due when the place, units or zone changed, or the last ask is stale."""
+        header = self.header()
+        asked = (header.latitude, header.longitude, header.units, header.timezone)
+        return asked != self._asked or self.clock() - self._asked_at >= INTERVAL_SECONDS
 
     async def refresh(self) -> None:
         """Fetch once. No location clears the reading; a failure keeps the last one."""
         header = self.header()
+        self._asked = (header.latitude, header.longitude, header.units, header.timezone)
+        self._asked_at = self.clock()
         if header.latitude is None or header.longitude is None:
             self.current = None
             return
@@ -108,8 +127,11 @@ class Weather:
         except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
             return
 
-    async def run(self) -> None:  # pragma: no cover - an endless loop; refresh() is tested
+    async def run(
+        self,
+    ) -> None:  # pragma: no cover - an endless loop; due() and refresh() are tested
         while True:
             with contextlib.suppress(Exception):
-                await self.refresh()
-            await asyncio.sleep(INTERVAL_SECONDS)
+                if self.due():
+                    await self.refresh()
+            await asyncio.sleep(CHECK_SECONDS)
