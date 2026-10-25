@@ -4,7 +4,7 @@
 
 > Jikidō is a start page for a homelab. The page opens with the cursor in a search bar: type a few letters and press Return to open a service or bookmark, or type anything else to search your SearXNG. Below the bar are your services in groups you arrange, and your task lists. Jikidō checks every service and host, reads Komodo and Uptime Kuma if you run them, and accepts reports from scripts on other machines. When everything is fine it shows nothing about status. When something needs maintenance its name turns yellow. When something is down its name turns red, and a pane at the top says what is wrong and what to do.
 
-**Status:** In design as of October 2026. The architecture is committed. No code yet. The build begins with the page and the bar.
+**Status:** In development as of October 2026. The architecture is committed and the scaffold is deployed. The build continues with the intake, then the page and the bar.
 
 ## What Jikidō does
 
@@ -75,8 +75,8 @@ Python 3.12+ with uv. FastAPI serves the pages and the push API. Jinja2 renders 
 
 | | |
 |---|---|
-| Now | Seed and system design complete. No code. |
-| Next | Scaffold and deployment; then the page, the bar, the header, and the inventory intake. |
+| Now | Scaffold deployed: an empty page behind the reverse proxy. |
+| Next | The inventory and pages intake; then the page, the bar and the header. |
 | Later | Edit mode and panes. Lists. Checker and act-now. Reports. Komodo and Kuma readers. v1.0, then public release. |
 
 ## Installation
