@@ -24,9 +24,14 @@ PATTERNS: dict[str, re.Pattern[str]] = {
         r"|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d{1,3}){2})\b"
     ),
     # 32 or more token characters with at least one digit and one letter, so long
-    # snake_case identifiers pass and keys and hashes do not.
+    # snake_case identifiers pass and keys and hashes do not. A run made of whole words and
+    # whole numbers joined by - or _ (`numeric-9-plus-box-multiple-outline`, `printer-3d-nozzle`)
+    # is an identifier; a key, hash or UUID mixes letters and digits inside a longer segment
+    # and is still caught.
     "token-shaped string": re.compile(
-        r"(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{32,}(?![\w-])"
+        r"(?<![\w-])"
+        r"(?!(?:[A-Za-z]+|\d+|\w{1,2})(?:[-_](?:[A-Za-z]+|\d+|\w{1,2}))*(?![\w-]))"
+        r"(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{32,}(?![\w-])"
     ),
 }
 

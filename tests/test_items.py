@@ -90,3 +90,13 @@ services: {a: {title: Own A, url: https://own.example.com, host: here}}
     assert catalog.items["a"].title == "Own A"
     assert catalog.items["a"].host == "here"
     assert len(catalog.notices) == 2
+
+
+def test_icons() -> None:
+    page = parse(
+        "icons: {a: bookshelf, b: Logo.SVG}\nbookmarks: {b: {title: B, url: b.example.com}}\n"
+    )
+    catalog = build(page, {"a": service(name="a"), "c": service(name="c")})
+    assert (catalog.items["a"].icon, catalog.items["a"].icon_file) == ("bookshelf", False)
+    assert (catalog.items["b"].icon, catalog.items["b"].icon_file) == ("Logo.SVG", True)
+    assert (catalog.items["c"].icon, catalog.items["c"].icon_file) == (None, False)

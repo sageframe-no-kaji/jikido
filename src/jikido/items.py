@@ -11,7 +11,7 @@ from typing import cast
 from urllib.parse import urlsplit
 
 from jikido.inventory import InventoryError, Service, ServicesFile, validate
-from jikido.page import Links, Page
+from jikido.page import IMAGE_SUFFIXES, Links, Page
 
 
 @dataclass(frozen=True)
@@ -20,6 +20,12 @@ class Item:
     title: str
     url: str | None
     host: str | None
+    icon: str | None = None
+
+    @property
+    def icon_file(self) -> bool:
+        """The icon is an image in icons/, not an MDI name."""
+        return self.icon is not None and self.icon.lower().endswith(IMAGE_SUFFIXES)
 
 
 @dataclass(frozen=True)
@@ -74,6 +80,7 @@ def build(page: Page, services: dict[str, Service]) -> Catalog:
             title=page.titles.get(key) or service.name or key,
             url=launch_url(service, page.links),
             host=service.host,
+            icon=page.icons.get(key),
         )
     for key, bookmark in page.bookmarks.items():
         if key in items:
@@ -83,6 +90,7 @@ def build(page: Page, services: dict[str, Service]) -> Catalog:
             title=page.titles.get(key) or bookmark.title,
             url=bookmark.url,
             host=urlsplit(bookmark.url).hostname,
+            icon=page.icons.get(key),
         )
     for key, own in page.services.items():
         if key in items:
@@ -92,6 +100,7 @@ def build(page: Page, services: dict[str, Service]) -> Catalog:
             title=page.titles.get(key) or own.title,
             url=own.url,
             host=own.host or urlsplit(own.url).hostname,
+            icon=page.icons.get(key),
         )
     columns: list[list[GroupView]] = []
     for column in page.columns:

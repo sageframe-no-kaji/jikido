@@ -24,6 +24,9 @@ services:
   printer: {title: Printer, url: http://printer.example.net}
 titles:
   paperless: Paperless
+icons:
+  paperless: paperless.svg
+  vine: sprout
 """
 
 
@@ -35,6 +38,7 @@ def test_parse_good() -> None:
     assert page.bookmarks["vine"].url == "https://example.com/vine"
     assert page.services["printer"].check is True
     assert page.titles == {"paperless": "Paperless"}
+    assert page.icons == {"paperless": "paperless.svg", "vine": "sprout"}
 
 
 def test_parse_empty_is_defaults() -> None:
@@ -53,6 +57,8 @@ def test_parse_empty_is_defaults() -> None:
         ("links: {search: 'https://s.example.net/'}\n", "search must contain {query}"),
         ("bookmarks: {x: {title: X, url: 'javascript:alert(1)'}}\n", "refused URL scheme"),
         ("columns: [[{group: G, items: [a], colour: red}]]\n", "columns.0.0.colour"),
+        ("icons: {a: ../page.yaml}\n", "not an icon name"),
+        ("icons: {a: 'x\" onerror'}\n", "not an icon name"),
     ],
 )
 def test_parse_refuses(text: str, problem: str) -> None:

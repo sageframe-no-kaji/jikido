@@ -42,6 +42,31 @@ def test_long_identifiers_are_not_tokens() -> None:
     assert sweep.findings("def test_listed_names_match_whole_words_any_case", None, []) == []
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        ".mdi-numeric-9-plus-box-multiple-outline::before",
+        "mdi-battery-charging-wireless-10",
+        "mdi-printer-3d-nozzle-alert-outline",
+    ],
+)
+def test_words_and_numbers_joined_are_not_tokens(line: str) -> None:
+    assert sweep.findings(line, None, []) == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "id: " + "-".join(["3f2a9c1e", "7b4d", "4e8a", "9c2f", "1a2b3c4d5e6f"]),
+        "token: ghp-" + "x9Kq2" * 7,
+        "sha: " + "9fceb02d" * 5,
+        "key_" + "a1b2c3" * 6,
+    ],
+)
+def test_keys_hashes_and_uuids_are_still_tokens(line: str) -> None:
+    assert sweep.findings(line, None, [])
+
+
 def test_listed_names_match_whole_words_any_case() -> None:
     names = sweep.name_pattern(["examplehost", "example.net"])
     assert sweep.findings("runs on ExampleHost", names, [])

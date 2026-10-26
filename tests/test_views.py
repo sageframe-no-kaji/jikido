@@ -4,6 +4,7 @@ import json
 import re
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urljoin
 
 import httpx
 import pytest
@@ -38,6 +39,9 @@ bookmarks:
   vine: {title: Amazon Vine, url: https://www.example.com/vine}
 titles:
   box-paperless: Paperless
+icons:
+  box-paperless: paperless.svg
+  vine: sprout
 """
 
 SERVICES = """\
@@ -56,6 +60,7 @@ def dataset(settings: Settings) -> Path:
     (data / "messages.txt").write_text("Check the seedlings.\n\n— Garden notebook\n")
     (data / "icons").mkdir()
     (data / "icons" / "logo.svg").write_text("<svg/>")
+    (data / "icons" / "paperless.svg").write_text("<svg/>")
     return data
 
 
@@ -76,12 +81,14 @@ def test_greeting(hour: int, words: str) -> None:
 
 def test_page(client: TestClient, dataset: Path) -> None:
     html = client.get("/").text
-    assert re.search(r"Good \w+, Ada", html)
+    assert re.search(r"Good \w+, Ada!", html)
     assert '<a href="https://calendar.example.com/">' in html
     assert 'src="/icons/logo.svg"' in html
     assert "Check the seedlings." in html and "Garden notebook" in html
-    assert '<a href="https://paperless.example.net">' in html
-    assert '<span class="host">box</span>' in html
+    assert '<a href="https://paperless.example.net" title="box">' in html
+    assert '<img class="icon" src="/icons/paperless.svg"' in html
+    assert 'class="icon mdi mdi-sprout"' in html
+    assert 'class="icon mdi mdi-bookmark-outline"' in html  # mqtt: no icon set
     assert 'class="plain"' in html  # mqtt: in a group, not launchable
     assert 'data-search="https://search.example.net/search?q={query}"' in html
     assert [i["key"] for i in bar_items(html)] == ["box-paperless", "vine"]
@@ -89,7 +96,7 @@ def test_page(client: TestClient, dataset: Path) -> None:
 
 def test_empty_dataset_renders(client: TestClient) -> None:
     html = client.get("/").text
-    assert re.search(r"Good \w+</p>", html)
+    assert re.search(r"Good \w+!</h1>", html)
     assert bar_items(html) == []
 
 
@@ -99,7 +106,14 @@ def test_every_asset_is_served_here(client: TestClient, dataset: Path) -> None:
     assert assets
     for asset in assets:
         assert asset.startswith("/"), asset
-        assert client.get(asset).status_code == 200, asset
+        response = client.get(asset)
+        assert response.status_code == 200, asset
+        if asset.endswith(".css"):
+            # Fonts the stylesheets load: woff2 is the format every current browser takes.
+            for ref in re.findall(r'url\("?([^")?#]+)', response.text):
+                if ref.endswith(".woff2"):
+                    font = urljoin(asset, ref)
+                    assert client.get(font).status_code == 200, font
 
 
 def test_messages_off(client: TestClient, dataset: Path) -> None:
@@ -147,7 +161,7 @@ def test_hand_edit_mistake_keeps_the_page(client: TestClient, dataset: Path) -> 
 
 def test_weather_shown_for_the_configured_place(settings: Settings, dataset: Path) -> None:
     body = {
-        "current": {"temperature_2m": 12.6, "weather_code": 3},
+        "current": {"temperature_2m": 12.6, "weather_code": 3, "is_day": 1},
         "daily": {"temperature_2m_max": [14.0], "temperature_2m_min": [8.4]},
     }
     mock = httpx.AsyncClient(
@@ -155,7 +169,8 @@ def test_weather_shown_for_the_configured_place(settings: Settings, dataset: Pat
     )
     with TestClient(create_app(settings, client=mock)) as client:
         header = client.get("/partials/header").text
-        assert "13°C · overcast" in header and "14° / 8°" in header
+        assert "13°C" in header and "14° / 8°" in header
+        assert 'title="overcast"' in header and "mdi-weather-cloudy" in header
 
 
 def test_weather_hidden_after_the_place_changes(client: TestClient, dataset: Path) -> None:
@@ -192,4 +207,4 @@ def test_clock_uses_the_page_time_zone(settings: Settings, dataset: Path) -> Non
     )
     header = TestClient(app).get("/partials/header").text
     assert "Good afternoon, Ada" in header  # 12:30 in London, summer time
-    assert "Wednesday 1 July" in header and "12:30" in header
+    assert "Wednesday, 1 July 2026" in header and "12:30" in header

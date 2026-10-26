@@ -4,9 +4,10 @@ import asyncio
 import json
 
 import httpx
+import pytest
 
 from jikido.page import Header
-from jikido.weather import Weather, params
+from jikido.weather import Weather, glyph, params
 
 HERE = Header(latitude=51.5, longitude=-0.1, units="imperial", timezone="Europe/London")
 BODY = {
@@ -99,3 +100,24 @@ def test_due_when_the_place_changes_or_the_reading_is_stale() -> None:
     assert weather.current is not None and not weather.due()
     now[0] += 30 * 60
     assert weather.due()
+
+
+@pytest.mark.parametrize(
+    ("code", "day", "icon"),
+    [
+        (0, True, "weather-sunny"),
+        (1, False, "weather-night"),
+        (2, True, "weather-partly-cloudy"),
+        (2, False, "weather-night-partly-cloudy"),
+        (3, True, "weather-cloudy"),
+        (45, True, "weather-fog"),
+        (53, True, "weather-rainy"),
+        (65, True, "weather-pouring"),
+        (73, True, "weather-snowy"),
+        (81, True, "weather-pouring"),
+        (95, True, "weather-lightning-rainy"),
+        (42, True, "weather-cloudy"),
+    ],
+)
+def test_glyph(code: int, day: bool, icon: str) -> None:
+    assert glyph(code, day) == icon

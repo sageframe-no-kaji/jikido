@@ -51,6 +51,27 @@ CODES: dict[int, str] = {
 }
 
 
+def glyph(code: int, day: bool) -> str:
+    """The MDI weather icon for a WMO code."""
+    if code in (0, 1):
+        return "weather-sunny" if day else "weather-night"
+    if code == 2:
+        return "weather-partly-cloudy" if day else "weather-night-partly-cloudy"
+    if code == 3:
+        return "weather-cloudy"
+    if code in (45, 48):
+        return "weather-fog"
+    if code in (65, 80, 81, 82):
+        return "weather-pouring"
+    if 51 <= code <= 67:
+        return "weather-rainy"
+    if 71 <= code <= 86:
+        return "weather-snowy"
+    if code >= 95:
+        return "weather-lightning-rainy"
+    return "weather-cloudy"
+
+
 @dataclass(frozen=True)
 class Reading:
     temperature: float
@@ -59,6 +80,7 @@ class Reading:
     sky: str
     unit: str
     where: tuple[float, float]
+    icon: str = "weather-cloudy"
 
 
 def params(header: Header, where: tuple[float, float]) -> dict[str, str | float]:
@@ -66,7 +88,7 @@ def params(header: Header, where: tuple[float, float]) -> dict[str, str | float]
     return {
         "latitude": where[0],
         "longitude": where[1],
-        "current": "temperature_2m,weather_code",
+        "current": "temperature_2m,weather_code,is_day",
         "daily": "temperature_2m_max,temperature_2m_min",
         "temperature_unit": "fahrenheit" if imperial else "celsius",
         "timezone": header.timezone,
@@ -79,13 +101,15 @@ def read(body: object, header: Header, where: tuple[float, float]) -> Reading:
     if not isinstance(body, dict):
         raise TypeError("expected a JSON object")
     current, daily = body["current"], body["daily"]
+    code = int(current["weather_code"])
     return Reading(
         temperature=float(current["temperature_2m"]),
         high=float(daily["temperature_2m_max"][0]),
         low=float(daily["temperature_2m_min"][0]),
-        sky=CODES.get(int(current["weather_code"]), ""),
+        sky=CODES.get(code, ""),
         unit="°F" if header.units == "imperial" else "°C",
         where=where,
+        icon=glyph(code, bool(current.get("is_day", 1))),
     )
 
 

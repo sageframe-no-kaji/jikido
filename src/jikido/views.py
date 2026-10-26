@@ -57,7 +57,7 @@ def make_router(
         return {
             "header": header,
             "greeting": greeting(now.hour),
-            "date": f"{now:%A} {now.day} {now:%B}",
+            "date": f"{now:%A}, {now.day} {now:%B} {now:%Y}",
             "time": f"{now:%H:%M}",
             "weather": reading,
             "message": messages.today(settings.data_dir, now.date()) if header.messages else None,

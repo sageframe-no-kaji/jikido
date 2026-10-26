@@ -1,15 +1,19 @@
-/* Jikidō sets the grid, the spacing and the type; page.yaml sets what goes where. */
+/* Jikidō sets the grid, the spacing and the type; page.yaml sets what goes where.
+   The look follows Flame's "gazette" theme: black on a pale ground, grey headings. */
+
+@font-face { font-family: Roboto; font-weight: 400; font-display: swap; src: url("fonts/roboto-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: Roboto; font-weight: 500; font-display: swap; src: url("fonts/roboto-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: Roboto; font-weight: 700; font-display: swap; src: url("fonts/roboto-latin-700-normal.woff2") format("woff2"); }
 
 :root {
-  --ground: #000;
-  --ink: #e6ebf2;
-  --quiet: #6b7280;
-  --rule: #1f2329;
-  --lift: #111418;
-  --gap: 2rem;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 15px;
-  line-height: 1.45;
+  --ground: #f2f7ff;
+  --ink: #000;
+  --accent: #5c5c5c;
+  --lift: #fff;
+  --rule: #d5dbe5;
+  font-family: Roboto, system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.3;
   color: var(--ink);
   background: var(--ground);
 }
@@ -17,72 +21,91 @@
 * { box-sizing: border-box; }
 [x-cloak] { display: none !important; }
 body { margin: 0; }
-main { max-width: 72rem; margin: 0 auto; padding: 3rem 1.5rem 4rem; }
+main { max-width: 64rem; margin: 0 auto; padding: 4.5rem 1.5rem 4rem; }
 a { color: inherit; text-decoration: none; }
-a:hover .title, .when a:hover { text-decoration: underline; text-underline-offset: 3px; }
 p { margin: 0; }
 
-/* Header */
-#header { margin-bottom: 2.5rem; }
-.identity { display: flex; gap: 1.25rem; align-items: center; }
-.logo { width: 3rem; height: 3rem; }
-.greeting { font-size: 1.9rem; font-weight: 300; letter-spacing: 0.01em; }
-.when { color: var(--quiet); }
-.when > * + * { margin-left: 0.9rem; }
-.range { margin-left: 0.5rem; }
-.message { margin: 1.5rem 0 0; max-width: 40rem; font-style: italic; color: var(--quiet); }
-.message p { white-space: pre-line; }
-.message footer { font-style: normal; font-size: 0.85em; margin-top: 0.35rem; }
-
-/* The bar */
-.bar { position: relative; margin-bottom: 3rem; }
+/* The bar: an underline, as Flame's */
+.bar { position: relative; margin-bottom: 2rem; }
 .bar input {
   width: 100%;
-  padding: 0.7rem 0.9rem;
+  padding: 0.5rem 0.1rem;
   font: inherit;
   font-size: 1.1rem;
   color: var(--ink);
-  background: var(--lift);
-  border: 1px solid var(--rule);
-  border-radius: 6px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid var(--accent);
+  border-radius: 0;
   outline: none;
 }
-.bar input:focus { border-color: var(--quiet); }
+.bar input:focus { border-bottom-color: var(--ink); }
 .results {
   position: absolute;
   z-index: 1;
   left: 0;
   right: 0;
   margin: 0.25rem 0 0;
-  padding: 0.25rem 0;
+  padding: 0.3rem 0;
   list-style: none;
   background: var(--lift);
   border: 1px solid var(--rule);
-  border-radius: 6px;
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.08);
 }
-.results a { display: block; padding: 0.35rem 0.9rem; }
-.results .selected { background: var(--rule); }
+.results a { display: block; padding: 0.4rem 0.9rem; font-size: 1.05rem; }
+.results .selected { background: var(--ground); }
+.results .host { color: var(--accent); font-size: 0.85em; margin-left: 0.4rem; }
+
+/* Header */
+#header { margin-bottom: 2.5rem; }
+.when { font-size: 0.85rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.01em; }
+.when .time::before { content: " - "; }
+.when a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.headline { display: flex; align-items: flex-start; gap: 0.75rem; margin-top: 1.75rem; }
+.logo { width: 65px; height: 65px; flex: none; }
+.greeting { flex: 1; margin: 0.6rem 0 0; font-size: 3.4rem; font-weight: 700; line-height: 1.2; }
+.weather { display: flex; align-items: center; gap: 0.6rem; color: var(--ink); }
+.weather .mdi { font-size: 2.6rem; color: var(--accent); }
+.weather div { display: flex; flex-direction: column; font-weight: 500; font-size: 0.95rem; }
+.weather .temperature { padding-bottom: 0.25rem; border-bottom: 1px solid var(--ink); }
+.weather .range { padding-top: 0.25rem; }
+.message { margin: 1rem 0 0; max-width: 42rem; font-style: italic; color: var(--accent); }
+.message p { white-space: pre-line; }
+.message footer { font-style: normal; font-size: 0.85em; margin-top: 0.3rem; }
 
 /* The grid */
-.grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: var(--gap); }
-.column { display: flex; flex-direction: column; gap: var(--gap); }
+.grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 2.5rem 1.5rem; }
+.column { display: flex; flex-direction: column; gap: 2.5rem; }
 .pane h2 {
   margin: 0 0 0.6rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-size: 1.4rem;
+  font-weight: 700;
   text-transform: uppercase;
-  color: var(--quiet);
+  color: var(--accent);
 }
 .pane ul { margin: 0; padding: 0; list-style: none; }
-.pane li a, .pane li .plain { display: flex; align-items: baseline; gap: 0.55rem; padding: 0.18rem 0; min-width: 0; }
-.glyph { flex: none; width: 0.45rem; height: 0.45rem; border: 1px solid var(--quiet); border-radius: 50%; }
-.pane .title { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.host { color: var(--quiet); font-size: 0.85em; }
-.pane .host { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.notice { margin-top: 2rem; color: var(--quiet); font-size: 0.85rem; }
+.pane li a, .pane li .plain {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.8rem;
+  font-size: 1.1rem;
+}
+.pane .plain { color: var(--accent); }
+.icon { flex: none; width: 2rem; height: 2rem; font-size: 2rem; line-height: 2rem; text-align: center; }
+img.icon { object-fit: contain; padding: 0.15rem; }
+.pane .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane li a:hover .icon { color: var(--accent); }
+.pane li a:hover img.icon { opacity: 0.6; }
+.notice { margin-top: 2rem; color: var(--accent); font-size: 0.85rem; }
 
-@media (max-width: 760px) {
-  main { padding: 1.5rem 1rem 3rem; }
+@media (max-width: 900px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  main { padding: 2rem 1rem 3rem; }
   .grid { grid-template-columns: minmax(0, 1fr); }
+  .greeting { font-size: 2.2rem; }
+  .logo { width: 44px; height: 44px; }
 }

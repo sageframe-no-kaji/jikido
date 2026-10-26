@@ -1,3 +1,8 @@
+{% macro icon(item) -%}
+  {%- if item.icon_file -%}<img class="icon" src="/icons/{{ item.icon }}" alt="">
+  {%- else -%}<span class="icon mdi mdi-{{ item.icon or 'bookmark-outline' }}" aria-hidden="true"></span>
+  {%- endif -%}
+{%- endmacro %}
 <div class="grid" style="--columns: {{ columns|length or 1 }}">
   {% for column in columns %}
   <div class="column">
@@ -7,11 +12,10 @@
       <ul>
         {% for item in group.items %}
         <li>
-          {% if item.url %}<a href="{{ item.url }}">{% else %}<span class="plain">{% endif %}
-            <span class="glyph" aria-hidden="true"></span>
-            <span class="title">{{ item.title }}</span>
-            {% if item.host %}<span class="host">{{ item.host }}</span>{% endif %}
-          {% if item.url %}</a>{% else %}</span>{% endif %}
+          {% if item.url %}<a href="{{ item.url }}"{% if item.host %} title="{{ item.host }}"{% endif %}>
+          {%- else %}<span class="plain"{% if item.host %} title="{{ item.host }}"{% endif %}>{% endif %}
+            {{ icon(item) }}<span class="title">{{ item.title }}</span>
+          {%- if item.url %}</a>{% else %}</span>{% endif %}
         </li>
         {% endfor %}
       </ul>

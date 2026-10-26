@@ -13,6 +13,8 @@ import yaml
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+ICON = re.compile(r"^[A-Za-z0-9][\w.-]*$")
+IMAGE_SUFFIXES = (".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico")
 REFUSED_SCHEMES = frozenset({"javascript", "data", "vbscript"})
 
 
@@ -80,6 +82,16 @@ def link(value: str) -> str:
 Url = Annotated[str, AfterValidator(link)]
 
 
+def icon_name(value: str) -> str:
+    """An MDI name (`bookshelf`) or a file in the data folder's icons/ (`paperless.svg`)."""
+    if not ICON.match(value):
+        raise ValueError(f"not an icon name: {value!r}")
+    return value
+
+
+Icon = Annotated[str, AfterValidator(icon_name)]
+
+
 class Bookmark(Strict):
     title: str
     url: Url
@@ -106,6 +118,7 @@ class Page(Strict):
     bookmarks: dict[str, Bookmark] = {}
     services: dict[str, PageService] = {}
     titles: dict[str, str] = {}
+    icons: dict[str, Icon] = {}
 
 
 def parse(text: str) -> Page:

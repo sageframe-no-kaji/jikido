@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jikidō</title>
+  <link rel="stylesheet" href="/static/mdi/css/materialdesignicons.min.css">
   <link rel="stylesheet" href="/static/page.css">
   <script src="/static/htmx.min.js"></script>
   <script src="/static/bar.js"></script>
@@ -11,10 +12,6 @@
 </head>
 <body>
   <main>
-    <header id="header" hx-get="/partials/header" hx-trigger="every 30s">
-      {% include "_header.html" %}
-    </header>
-
     <form class="bar" x-data="bar" data-query="{{ query }}" data-search="{{ search }}"
           @submit.prevent="go()" autocomplete="off">
       <input type="text" name="q" x-model="q" @input="selected = 0" autofocus
@@ -30,6 +27,10 @@
         </template>
       </ol>
     </form>
+
+    <header id="header" hx-get="/partials/header" hx-trigger="every 30s">
+      {% include "_header.html" %}
+    </header>
 
     <div id="grid" hx-get="/partials/grid" hx-trigger="every 30s">
       {% include "_grid.html" %}

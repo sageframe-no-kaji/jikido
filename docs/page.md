@@ -35,6 +35,10 @@ services:                       # services defined here, for anyone with no inve
 
 titles:                         # display names, mostly for inventory services
   paperless: Paperless
+
+icons:                          # an MDI name, or a file in the data folder's icons/
+  paperless: paperless.svg
+  vine: sprout
 ```
 
 ## Items
@@ -49,6 +53,10 @@ the bar cannot open it. Give it a bookmark if it has a page worth opening.
 An item's title is `titles[key]`, else its own `title`, else the service's `name`, else its key.
 The bar matches on the title: exact, then prefix, then substring, ignoring case; ties are
 alphabetical.
+
+An icon is a [Material Design Icons](https://pictogrammers.com/library/mdi/) name without the
+`mdi-` prefix, or the name of an SVG, PNG, JPEG, WebP or ICO file in `icons/`. An item with no
+icon shows a plain bookmark.
 
 A URL written without a scheme (`example.com/x`) gets `https://`. `javascript:` and `data:` URLs
 are refused.

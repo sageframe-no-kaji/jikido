@@ -1,16 +1,19 @@
-<div class="identity">
+<p class="when">
+  {% if header.calendar %}<a href="{{ header.calendar }}">{{ date }}</a>{% else %}{{ date }}{% endif %}
+  <span class="time">{{ time }}</span>
+</p>
+<div class="headline">
   {% if header.logo %}<img class="logo" src="/icons/{{ header.logo }}" alt="">{% endif %}
-  <div>
-    <p class="greeting">{{ greeting }}{% if header.name %}, {{ header.name }}{% endif %}</p>
-    <p class="when">
-      {% if header.calendar %}<a href="{{ header.calendar }}">{{ date }}</a>{% else %}{{ date }}{% endif %}
-      <span class="time">{{ time }}</span>
-      {% if weather %}
-      <span class="weather">{{ weather.temperature|round|int }}{{ weather.unit }}{% if weather.sky %} · {{ weather.sky }}{% endif %}
-        <span class="range">{{ weather.high|round|int }}° / {{ weather.low|round|int }}°</span></span>
-      {% endif %}
-    </p>
+  <h1 class="greeting">{{ greeting }}{% if header.name %}, {{ header.name }}{% endif %}!</h1>
+  {% if weather %}
+  <div class="weather" title="{{ weather.sky }}">
+    <span class="mdi mdi-{{ weather.icon }}" aria-hidden="true"></span>
+    <div>
+      <span class="temperature">{{ weather.temperature|round|int }}{{ weather.unit }}</span>
+      <span class="range">{{ weather.high|round|int }}° / {{ weather.low|round|int }}°</span>
+    </div>
   </div>
+  {% endif %}
 </div>
 {% if message %}
 <blockquote class="message">
