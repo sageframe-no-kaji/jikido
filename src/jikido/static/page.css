@@ -10,6 +10,7 @@
   --ink: #000;
   --accent: #5c5c5c;
   --lift: #fff;
+  --box: #f6f9ff;
   --rule: #d5dbe5;
   --unlit: #c4cad3;
   --red: #c4271b;
@@ -105,21 +106,24 @@ img.icon { object-fit: contain; padding: 0.15rem; }
 .pane li a:hover .icon { color: var(--accent); }
 .pane li a:hover img.icon { opacity: 0.6; }
 /* The light: a grey dot on every watched item; red or yellow on the dot and the name. */
-.dot { flex: none; width: 0.45rem; height: 0.45rem; margin-left: -0.35rem; border-radius: 50%; background: var(--unlit); }
+.dot {
+  flex: none; width: 0.6rem; height: 0.6rem; margin-left: -0.3rem; border-radius: 50%;
+  background: var(--unlit); border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+}
 .pane li.fail .title { color: var(--red); }
 .pane li.fail .dot { background: var(--red); }
 .pane li.warn .title { color: var(--yellow); }
 .pane li.warn .dot { background: var(--yellow); }
 
-/* The sides: a column either side of the page for widgets, the centre unchanged. Below the
-   width that holds all three, the left's widgets sit above the page and the right's below. */
-.page { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(0, 63rem) minmax(14rem, 1fr); }
-main { width: 100%; }
-.side { min-width: 0; padding: 3.5rem 1.25rem 2rem; }
-.side > * { max-width: 20rem; }
-.side.left > * { margin-left: auto; }
+/* The sides: a column either side of the grid for widgets, their tops level with the first
+   group, the centre unchanged. Below the width that holds all three, the left's widgets sit
+   between the header and the grid and the right's below the grid. */
+.body { position: relative; }
+.side { position: absolute; top: 0; width: min(20rem, calc((100vw - 60rem) / 2 - 3.5rem)); }
+.side.left { right: calc(100% + 2rem); }
+.side.right { left: calc(100% + 2rem); }
 .side > * + * { margin-top: 1.25rem; }
-.widget { padding: 0.6rem 0.9rem; background: var(--lift); border: 1px solid var(--rule); border-radius: 4px; }
+.widget { padding: 0.6rem 0.9rem; background: var(--box); border: 1px solid var(--rule); border-radius: 4px; }
 
 /* Act-now: never hidden, gone when nothing is red. */
 .act-now { border-left: 3px solid var(--red); }
@@ -130,18 +134,15 @@ main { width: 100%; }
 .notice { margin-top: 2rem; color: var(--accent); font-size: 0.85rem; }
 
 @media (max-width: 92rem) {
-  .page { grid-template-columns: minmax(0, 1fr); }
-  .side { width: 100%; max-width: 63rem; margin: 0 auto; padding: 0 1.5rem; }
-  .side > * { max-width: none; }
-  .side.left > :first-child { margin-top: 3rem; }
-  .side.right > :last-child { margin-bottom: 3rem; }
+  .side { position: static; width: auto; }
+  .side.left > :last-child { margin-bottom: 1.75rem; }
+  .side.right > :first-child { margin-top: 2rem; }
 }
 @media (max-width: 900px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
   main { padding: 2rem 1rem 3rem; }
-  .side { padding: 0 1rem; }
   .bar { left: 1rem; right: 1rem; }
   .grid { grid-template-columns: minmax(0, 1fr); }
   .greeting { font-size: 2.2rem; }

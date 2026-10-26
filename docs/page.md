@@ -103,9 +103,10 @@ the page does not load.
 
 ## Widgets
 
-A column either side of the grid holds widgets, boxes that are not links. `widgets:` names
-which go left and which go right, top to bottom; the grid in the centre keeps its width. A window
-too narrow for three columns puts the left's widgets above the page and the right's below it.
+A column either side of the grid holds widgets, boxes that are not links, their tops level with
+the first group. `widgets:` names which go left and which go right, top to bottom; the grid in
+the centre keeps its width. A window too narrow for three columns puts the left's widgets
+between the header and the grid and the right's below the grid.
 
 | Widget | Shows | Quiet when |
 |---|---|---|
