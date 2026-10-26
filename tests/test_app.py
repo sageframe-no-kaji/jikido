@@ -28,9 +28,11 @@ def test_no_api_docs(client: TestClient) -> None:
 def test_settings_from_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("JIKIDO_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("JIKIDO_PUSH_TOKEN", "")
+    monkeypatch.setenv("JIKIDO_EDIT_PASSWORD", "")
     settings = Settings.from_env()
     assert settings.data_dir == tmp_path
     assert settings.push_token is None
+    assert settings.edit_password is None
 
 
 def test_create_app_reads_env_by_default(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

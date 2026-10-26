@@ -3,24 +3,45 @@
   {%- else -%}<span class="icon mdi mdi-{{ item.icon or 'bookmark-outline' }}" aria-hidden="true"></span>
   {%- endif -%}
 {%- endmacro %}
-<div class="grid" style="--columns: {{ columns|length or 1 }}">
+<div class="grid{% if editing %} edit{% endif %}" style="--columns: {{ columns|length or 1 }}"
+     data-version="{{ version }}">
   {% for column in columns %}
-  <div class="column">
+  {% set col = loop.index0 %}
+  <div class="column" data-col="{{ col }}">
     {% for group in column %}
     <section class="pane">
-      <h2>{{ group.title }}</h2>
-      <ul>
+      <h2>
+        <span class="group-title">{{ group.title }}</span>
+        {% if editing %}
+        <button type="button" class="tool" data-edit="rename-group" data-col="{{ col }}"
+                data-index="{{ loop.index0 }}" data-title="{{ group.title }}" title="Rename">
+          <span class="mdi mdi-pencil-outline" aria-hidden="true"></span></button>
+        <button type="button" class="tool" data-edit="remove-group" data-col="{{ col }}"
+                data-index="{{ loop.index0 }}" data-title="{{ group.title }}" title="Remove group">
+          <span class="mdi mdi-close" aria-hidden="true"></span></button>
+        {% endif %}
+      </h2>
+      <ul data-col="{{ col }}" data-index="{{ loop.index0 }}">
+        {% set group_index = loop.index0 %}
         {% for item in group.items %}
-        <li>
+        <li data-key="{{ item.key }}">
           {% if item.url %}<a href="{{ item.url }}"{% if item.host %} title="{{ item.host }}"{% endif %}>
           {%- else %}<span class="plain"{% if item.host %} title="{{ item.host }}"{% endif %}>{% endif %}
             {{ icon(item) }}<span class="title">{{ item.title }}</span>
           {%- if item.url %}</a>{% else %}</span>{% endif %}
+          {% if editing %}
+          <button type="button" class="tool" data-edit="remove-item" data-key="{{ item.key }}"
+                  data-col="{{ col }}" data-index="{{ group_index }}" data-pos="{{ loop.index0 }}"
+                  title="Remove from group"><span class="mdi mdi-close" aria-hidden="true"></span></button>
+          {% endif %}
         </li>
         {% endfor %}
       </ul>
     </section>
     {% endfor %}
+    {% if editing %}
+    <button type="button" class="add-group" data-edit="add-group" data-col="{{ col }}">+ group</button>
+    {% endif %}
   </div>
   {% endfor %}
 </div>

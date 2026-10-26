@@ -11,6 +11,7 @@ class Settings:
 
     data_dir: Path
     push_token: str | None
+    edit_password: str | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -18,4 +19,5 @@ class Settings:
         return cls(
             data_dir=Path(os.environ.get("JIKIDO_DATA_DIR", "data")),
             push_token=os.environ.get("JIKIDO_PUSH_TOKEN") or None,
+            edit_password=os.environ.get("JIKIDO_EDIT_PASSWORD") or None,
         )

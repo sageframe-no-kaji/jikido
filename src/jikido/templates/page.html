@@ -7,10 +7,50 @@
   <link rel="stylesheet" href="/static/mdi/css/materialdesignicons.min.css">
   <link rel="stylesheet" href="/static/page.css">
   <script src="/static/htmx.min.js"></script>
+  <script src="/static/Sortable.min.js"></script>
   <script src="/static/bar.js"></script>
+  <script src="/static/edit.js"></script>
   <script defer src="/static/alpine.min.js"></script>
 </head>
 <body>
+  <nav class="corner">
+    {% if editable %}
+    <div class="editor" x-data="editMode" data-signed-in="{{ 'true' if signed_in else 'false' }}">
+      <template x-if="asking">
+        <form class="signin" @submit.prevent="signIn()">
+          <input type="password" x-ref="password" x-model="password" placeholder="password"
+                 aria-label="Edit password" @keydown.escape="asking = false">
+          <span class="error" x-text="error"></span>
+        </form>
+      </template>
+      <template x-if="editing">
+        <span class="editing-controls">
+          <button type="button" @click="signOut()">sign out</button>
+          <button type="button" class="done" @click="stop()">done</button>
+        </span>
+      </template>
+      <button type="button" class="corner-button" x-show="!editing" @click="toggle()"
+              aria-label="Edit the page" title="Edit the page">
+        <span class="mdi mdi-pencil-outline" aria-hidden="true"></span>
+      </button>
+    </div>
+    {% endif %}
+    {% if infra_pages %}
+    <details class="menu">
+      <summary class="corner-button" aria-label="Infra pages" title="Infra pages">
+        <span class="mdi mdi-menu" aria-hidden="true"></span>
+      </summary>
+      <div class="menu-list">
+        {% for set_name, entries in infra_pages %}
+        <p class="menu-set">{{ set_name }}</p>
+        <ul>
+          {% for label, href in entries %}<li><a href="{{ href }}">{{ label }}</a></li>{% endfor %}
+        </ul>
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
+  </nav>
   <main>
     <form class="bar" x-data="bar" data-query="{{ query }}" data-search="{{ search }}"
           @submit.prevent="go()" autocomplete="off">
@@ -32,7 +72,8 @@
       {% include "_header.html" %}
     </header>
 
-    <div id="grid" hx-get="/partials/grid" hx-trigger="every 30s">
+    <div id="grid" hx-get="/partials/grid"
+         hx-trigger="every 30s [!document.body.classList.contains('editing')]">
       {% include "_grid.html" %}
     </div>
   </main>

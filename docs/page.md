@@ -1,7 +1,11 @@
 # `page.yaml`
 
-How the page looks. It lives in the data folder and is edited by hand until edit mode exists.
-Jikidō reads it on every refresh, so a saved change shows within 30 seconds. A mistake does not
+How the page looks. It lives in the data folder and is edited two ways: by hand, and from the
+page in edit mode (the pencil at the top right, behind `JIKIDO_EDIT_PASSWORD`). Edit mode drags
+groups and items, and adds, renames and removes groups. Each page edit rewrites the file and keeps
+every comment written by hand. If the file changed by hand since the page read it, the edit is
+refused and the page reloads. Jikidō reads the file on every refresh, so a saved change shows
+within 30 seconds. A mistake does not
 take the page down: Jikidō keeps showing the last good version and prints one line at the
 bottom of the page naming the problem. Unknown fields are refused, so a typo is reported.
 
@@ -22,10 +26,10 @@ links:
   search: "https://search.example.net/search?q={query}"   # where the bar sends no match
 
 columns:                        # the grid: a list of columns, each a list of panes
-  - - group: Work
-      items: [paperless, notes, vine]
-  - - group: Elsewhere
-      items: [printer]
+- - group: Work
+    items: [paperless, notes, vine]
+- - group: Elsewhere
+    items: [printer]
 
 bookmarks:                      # anything that is not a service
   vine: {title: Amazon Vine, url: https://www.example.com/vine}
@@ -57,6 +61,10 @@ alphabetical.
 An icon is a [Material Design Icons](https://pictogrammers.com/library/mdi/) name without the
 `mdi-` prefix, or the name of an SVG, PNG, JPEG, WebP or ICO file in `icons/`. An item with no
 icon shows a plain bookmark.
+
+The page writes lists in this style: `columns:` with each column at the margin, and each group's
+items on one line. A file written in another valid style is rewritten in this one on the first
+page edit, comments kept.
 
 A URL written without a scheme (`example.com/x`) gets `https://`. `javascript:` and `data:` URLs
 are refused.

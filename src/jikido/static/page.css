@@ -89,7 +89,7 @@ p { margin: 0; }
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  min-height: 2.1rem;
+  min-height: 2.3rem;
   font-size: 1.1rem;
 }
 .pane .plain { color: var(--accent); }
@@ -109,3 +109,52 @@ img.icon { object-fit: contain; padding: 0.15rem; }
   .greeting { font-size: 2.2rem; }
   .logo { width: 44px; height: 44px; }
 }
+
+/* The corner: the infra pages menu and the edit control */
+.corner { position: fixed; top: 0.9rem; right: 1rem; display: flex; align-items: center; gap: 0.3rem; z-index: 2; }
+.corner-button {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 4px;
+  color: var(--accent); background: transparent; font-size: 1.3rem; cursor: pointer; list-style: none;
+}
+.corner-button::-webkit-details-marker { display: none; }
+.corner-button:hover, .menu[open] .corner-button { color: var(--ink); background: var(--rule); }
+.menu { position: relative; }
+.menu-list {
+  position: absolute; right: 0; top: 2.3rem; min-width: 13rem; padding: 0.5rem 0;
+  background: var(--lift); border: 1px solid var(--rule); border-radius: 4px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.08);
+}
+.menu-set { padding: 0.25rem 0.9rem; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--accent); }
+.menu-list ul { margin: 0 0 0.3rem; padding: 0; list-style: none; }
+.menu-list a { display: block; padding: 0.3rem 0.9rem; white-space: nowrap; }
+.menu-list a:hover { background: var(--ground); }
+.editor { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+.signin input {
+  width: 9rem; padding: 0.3rem 0.5rem; font: inherit; border: 1px solid var(--rule);
+  border-radius: 4px; background: var(--lift);
+}
+.signin .error { margin-left: 0.4rem; color: #b42318; }
+.editing-controls button {
+  padding: 0.3rem 0.7rem; font: inherit; font-weight: 500; border: 1px solid var(--rule);
+  border-radius: 4px; background: var(--lift); cursor: pointer;
+}
+.editing-controls .done { color: var(--lift); background: var(--ink); border-color: var(--ink); }
+
+/* Edit mode: panes drag by their heading, items by their row; links do not open */
+.grid.edit .column { min-height: 4rem; padding-bottom: 0.5rem; }
+.grid.edit .pane { outline: 1px dashed var(--rule); outline-offset: 0.4rem; }
+.grid.edit .pane h2 { cursor: grab; }
+.grid.edit .pane li { display: flex; align-items: center; cursor: grab; }
+.grid.edit .pane li > a, .grid.edit .pane li > .plain { flex: 1; min-width: 0; pointer-events: none; }
+.grid.edit .pane ul { min-height: 2rem; }
+.tool {
+  padding: 0 0.2rem; border: 0; background: transparent; color: var(--accent);
+  font-size: 1rem; cursor: pointer; vertical-align: middle;
+}
+.tool:hover { color: var(--ink); }
+.add-group {
+  align-self: flex-start; padding: 0.3rem 0.6rem; font: inherit; font-size: 0.9rem; color: var(--accent);
+  background: transparent; border: 1px dashed var(--rule); border-radius: 4px; cursor: pointer;
+}
+.sortable-ghost { opacity: 0.35; }
