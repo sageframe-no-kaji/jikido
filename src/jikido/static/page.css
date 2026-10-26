@@ -207,3 +207,34 @@ img.icon { object-fit: contain; padding: 0.15rem; }
 .grid.edit .pane h2 .group-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-right: 0.2rem; }
 .grid.edit .pane h2 .tool { font-size: 0.9rem; }
 .editor-dialog code { font-family: ui-monospace, monospace; }
+
+/* Icons in the item dialog */
+.icon-section { margin-top: 0.4rem; padding-top: 0.2rem; border-top: 1px solid var(--rule); }
+.icon-current { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; }
+.icon-current .dialog-note { flex: 1; margin: 0; }
+.icon-results { display: flex; flex-wrap: wrap; gap: 0.2rem; margin: 0.5rem 0; max-height: 11rem; overflow-y: auto; }
+.icon-choice { padding: 0.25rem; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
+.icon-choice:hover, .icon-choice:focus-visible { background: var(--ground); border-color: var(--rule); }
+.icon-choice .icon { width: 1.8rem; height: 1.8rem; font-size: 1.8rem; line-height: 1.8rem; }
+.editor-dialog .link { padding: 0; font: inherit; font-size: 0.85rem; color: var(--accent); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+.editor-dialog label.upload { margin: 0.3rem 0 0; font-weight: 400; }
+.editor-dialog label.upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.dialog-error { margin: 0.4rem 0; color: #b42318; font-size: 0.85rem; }
+
+/* New services, in edit mode, above the grid */
+.new-pane { margin-bottom: 1.75rem; padding: 0.6rem 0.8rem; border: 1px dashed var(--accent); border-radius: 4px; }
+.new-pane h2 { margin: 0 0 0.35rem; font-size: 1.1rem; text-transform: uppercase; color: var(--accent); }
+.new-pane ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 0.2rem 1.25rem; }
+.new-pane li { display: flex; align-items: center; gap: 0.5rem; min-height: 2.2rem; }
+.new-pane .icon { width: 1.5rem; height: 1.5rem; font-size: 1.5rem; line-height: 1.5rem; }
+.new-pane .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.new-pane .where { color: var(--accent); font-size: 0.8rem; }
+.new-pane select { max-width: 8rem; font: inherit; font-size: 0.85rem; padding: 0.15rem; border: 1px solid var(--rule); border-radius: 4px; background: var(--lift); }
+
+/* The pencil's count of new services */
+.corner-button { position: relative; }
+.corner .count {
+  position: absolute; top: -0.2rem; right: -0.3rem; min-width: 1rem; height: 1rem; padding: 0 0.25rem;
+  font-size: 0.65rem; font-weight: 700; line-height: 1rem; text-align: center;
+  color: var(--lift); background: var(--accent); border-radius: 0.5rem;
+}

@@ -45,6 +45,8 @@ titles:                         # display names, mostly for inventory services
 icons:                          # an MDI name, or a file in the data folder's icons/
   paperless: paperless.svg
   vine: sprout
+
+dismissed: [old-wiki]           # inventory services kept out of edit mode's New pane
 ```
 
 ## Items
@@ -64,7 +66,17 @@ alphabetical.
 
 An icon is a [Material Design Icons](https://pictogrammers.com/library/mdi/) name without the
 `mdi-` prefix, or the name of an SVG, PNG, JPEG, WebP or ICO file in `icons/`. An item with no
-icon shows a plain bookmark.
+`icons:` entry shows the icon named like it: a file in `icons/` whose name is the item's key, its
+title, or its key after the host prefix (`attic-paperless` → `paperless.svg`), else the MDI icon
+of that name, else a plain bookmark. In edit mode, an item's pencil searches both sets and
+uploads new icons into `icons/` (up to 512 KB; an existing name is not replaced).
+
+## New services
+
+In edit mode, a *New* pane above the grid lists every inventory service that can be opened,
+that no group holds and that is not under `dismissed:`. Each can be placed into a group or
+dismissed. Outside edit mode the pencil shows how many there are. A dismissed service stays in
+the bar and in every group's **+**.
 
 The page writes lists in this style: `columns:` with each column at the margin, and each group's
 items on one line. A file written in another valid style is rewritten in this one on the first

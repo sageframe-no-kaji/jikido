@@ -9,6 +9,7 @@ import asyncio
 from collections.abc import Callable, Collection
 from dataclasses import asdict
 from datetime import UTC, datetime
+from pathlib import PurePath
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -16,13 +17,13 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from jikido import docs, items, messages, pagefile, session
+from jikido import docs, icons, items, messages, pagefile, session
 from jikido.config import Settings
 from jikido.match import resolve
-from jikido.page import Header, Page, PageStore
+from jikido.page import IMAGE_SUFFIXES, Header, Page, PageStore
 from jikido.weather import Weather
 
-ICON_SUFFIXES = frozenset({".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico"})
+ICON_SUFFIXES = frozenset(IMAGE_SUFFIXES)
 WRONG_PASSWORD_DELAY = 1.0
 
 
@@ -46,6 +47,7 @@ class Edit(BaseModel):
     to_index: int = 0
     to_pos: int = 0
     url: str = ""
+    icon: str = ""
 
 
 class HeaderEdit(BaseModel):
@@ -80,6 +82,8 @@ OPERATIONS: dict[str, Callable[[Edit, Collection[str]], pagefile.Operation]] = {
     "add-link": lambda e, taken: pagefile.add_link(e.title, e.url, e.col, e.index, taken),
     "edit-item": lambda e, _: pagefile.edit_item(e.key, e.title, e.url),
     "delete-link": lambda e, _: pagefile.delete_link(e.key),
+    "set-icon": lambda e, _: pagefile.set_icon(e.key, e.icon),
+    "dismiss": lambda e, _: pagefile.dismiss(e.key),
 }
 
 
@@ -117,7 +121,10 @@ def make_router(
     def catalog() -> tuple[items.Catalog, list[str]]:
         page, notices = store.load()
         services, problems = items.load_services(settings.data_dir)
-        built = items.build(page, services)
+        files, mdi = icons.own(icons_dir), icons.mdi_names()
+        built = items.build(
+            page, services, lambda key, title: icons.default(key, title, files, mdi)
+        )
         return built, notices + problems + built.notices
 
     def header_context(header: Header) -> dict[str, Any]:
@@ -143,6 +150,12 @@ def make_router(
             "notices": notices,
             "editing": editing,
             "version": pagefile.current_version(page_path),
+            "new_items": built.new,
+            "groups": [
+                (col, index, group.title)
+                for col, column in enumerate(built.columns)
+                for index, group in enumerate(column)
+            ],
         }
 
     def render_grid(request: Request, editing: bool, extra: list[str] | None = None) -> Response:
@@ -183,6 +196,7 @@ def make_router(
             "infra_pages": docs.pages(settings.data_dir / "docs"),
             "signed_in": session.signed_in(settings, request),
             "editable": settings.edit_password is not None,
+            "new_count": len(built.new),
         }
         return templates.TemplateResponse(request, "page.html", context)
 
@@ -245,6 +259,7 @@ def make_router(
             "item": found,
             "kind": kind(current, key, built.items),
             "override": current.titles.get(key, ""),
+            "chosen": current.icons.get(key),
         }
         return templates.TemplateResponse(request, "_item.html", context)
 
@@ -259,6 +274,33 @@ def make_router(
             "messages_version": pagefile.version(text),
         }
         return templates.TemplateResponse(request, "_settings.html", context)
+
+    def icon_results(
+        request: Request, key: str, q: str, error: str = "", uploaded: str = ""
+    ) -> Response:
+        found = icons.search(q, icons.own(icons_dir), icons.mdi_names())
+        context = {"key": key, "names": found, "error": error}
+        response = templates.TemplateResponse(request, "_icons.html", context)
+        if error:
+            response.headers["X-Jikido-Refused"] = "1"
+        if uploaded:
+            response.headers["X-Jikido-Icon"] = uploaded
+        return response
+
+    @router.get("/partials/icons", response_class=HTMLResponse)
+    def icon_search(request: Request, key: str, q: str = "") -> Response:
+        need_session(request)
+        return icon_results(request, key, q)
+
+    @router.post("/edit/icon", response_class=HTMLResponse)
+    async def upload_icon(request: Request, key: str, name: str) -> Response:
+        need_session(request)
+        data = await request.body()
+        try:
+            stored = icons.save_upload(icons_dir, name, data)
+        except icons.UploadError as exc:
+            return icon_results(request, key, "", error=str(exc))
+        return icon_results(request, key, PurePath(stored).stem, uploaded=stored)
 
     @router.post("/edit/header", response_class=HTMLResponse)
     def edit_header(body: HeaderEdit, request: Request) -> Response:
@@ -294,6 +336,10 @@ def make_router(
         if not target.is_file():
             raise HTTPException(404)
         # An SVG opened directly runs in this origin; it may draw, never script.
-        return FileResponse(target, headers={"Content-Security-Policy": "script-src 'none'"})
+        headers = {
+            "Content-Security-Policy": "script-src 'none'",
+            "X-Content-Type-Options": "nosniff",
+        }
+        return FileResponse(target, headers=headers)
 
     return router

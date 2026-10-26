@@ -1,7 +1,26 @@
 {% from "_icon.html" import icon %}
 {% if editing %}{% for notice in notices %}<p class="notice">{{ notice }}</p>{% endfor %}{% endif %}
+{% if editing and new_items %}
+<section class="new-pane">
+  <h2>New</h2>
+  <ul>
+    {% for item in new_items %}
+    <li>
+      {{ icon(item) }}<span class="title">{{ item.title }}</span>
+      {% if item.host %}<span class="where">{{ item.host }}</span>{% endif %}
+      <select data-place="{{ item.key }}" aria-label="Place {{ item.title }}">
+        <option value="">place in…</option>
+        {% for col, index, title in groups %}<option value="{{ col }}:{{ index }}">{{ title }}</option>{% endfor %}
+      </select>
+      <button type="button" class="tool" data-dismiss="{{ item.key }}" title="Dismiss">
+        <span class="mdi mdi-close" aria-hidden="true"></span></button>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 <div class="grid{% if editing %} edit{% endif %}" style="--columns: {{ columns|length or 1 }}"
-     data-version="{{ version }}">
+     data-version="{{ version }}" data-new-count="{{ new_items|length }}">
   {% for column in columns %}
   {% set col = loop.index0 %}
   <div class="column" data-col="{{ col }}">

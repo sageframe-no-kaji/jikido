@@ -119,6 +119,7 @@ class Page(Strict):
     services: dict[str, PageService] = {}
     titles: dict[str, str] = {}
     icons: dict[str, Icon] = {}
+    dismissed: list[str] = []
 
 
 def parse(text: str) -> Page:

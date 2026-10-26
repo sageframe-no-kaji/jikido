@@ -1,5 +1,6 @@
 // Edit mode: sign in once, then drag panes and items; add, rename or remove groups; add items
-// and links with a group's plus; edit an item; change the header and the messages.
+// and links with a group's plus; edit an item and its icon; place or dismiss new services;
+// change the header and the messages.
 // Every change is one small write; the server answers with the grid redrawn.
 
 function editMode() {
@@ -64,6 +65,17 @@ function swapGrid(html) {
   grid.innerHTML = html;
   window.htmx.process(grid);
   if (document.body.classList.contains("editing")) attachSortables(grid);
+  countNew(grid);
+}
+
+// The pencil's count of new services follows the grid.
+function countNew(root) {
+  const grid = root.querySelector(".grid");
+  const count = document.querySelector(".corner .count");
+  if (!grid || !count) return;
+  const n = Number(grid.dataset.newCount);
+  count.textContent = n;
+  count.hidden = n === 0;
 }
 
 // One write; true when it landed, false when it was refused (the grid then shows why).
@@ -230,6 +242,48 @@ document.addEventListener("click", async (event) => {
 
 document.addEventListener("input", (event) => {
   if (event.target.matches(".picker-filter")) filterPicker(event.target);
+  if (event.target.matches(".icon-filter")) searchIcons(event.target);
+});
+
+// The icon picker: search as you type, a click sets the icon, a file uploads one.
+let iconTimer = null;
+function searchIcons(input) {
+  clearTimeout(iconTimer);
+  iconTimer = setTimeout(async () => {
+    const query = new URLSearchParams({ key: input.dataset.key, q: input.value });
+    const response = await fetch("/partials/icons?" + query);
+    if (response.ok) input.closest("dialog").querySelector(".icon-found").innerHTML = await response.text();
+  }, 150);
+}
+
+async function setIcon(key, icon) {
+  if (await send("set-icon", { key, icon })) openDialog(`/partials/item?key=${encodeURIComponent(key)}`);
+}
+
+document.addEventListener("click", (event) => {
+  const choice = event.target.closest("#editor-dialog [data-set-icon]");
+  if (choice) setIcon(choice.dataset.key, choice.dataset.setIcon);
+  const dismiss = event.target.closest("[data-dismiss]");
+  if (dismiss) send("dismiss", { key: dismiss.dataset.dismiss });
+});
+
+document.addEventListener("change", async (event) => {
+  const place = event.target.closest("select[data-place]");
+  if (place && place.value) {
+    const [col, index] = place.value.split(":").map(Number);
+    send("add-item", { key: place.dataset.place, col, index });
+  }
+  const upload = event.target.closest("input[data-upload-icon]");
+  if (upload && upload.files.length) {
+    const file = upload.files[0];
+    const key = upload.dataset.uploadIcon;
+    const query = new URLSearchParams({ key, name: file.name });
+    const response = await fetch("/edit/icon?" + query, { method: "POST", body: file });
+    if (response.status === 401) return window.location.reload();
+    const stored = response.headers.get("X-Jikido-Icon");
+    if (stored) return setIcon(key, stored);
+    upload.closest("dialog").querySelector(".icon-found").innerHTML = await response.text();
+  }
 });
 
 document.addEventListener("keydown", (event) => {

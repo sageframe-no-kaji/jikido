@@ -102,3 +102,32 @@ def test_icons() -> None:
     assert (catalog.items["a"].icon, catalog.items["a"].icon_file) == ("bookshelf", False)
     assert (catalog.items["b"].icon, catalog.items["b"].icon_file) == ("Logo.SVG", True)
     assert (catalog.items["c"].icon, catalog.items["c"].icon_file) == (None, False)
+
+
+def test_default_icons_and_new_services() -> None:
+    page = parse(
+        """
+links: {domain: example.net}
+columns:
+  - - group: Work
+      items: [box-paperless]
+bookmarks:
+  shared: {title: Shared, url: https://s.example.com}
+icons: {box-paperless: file}
+dismissed: [box-mail]
+"""
+    )
+    services = {
+        "box-paperless": service(name="paperless"),
+        "box-mail": service(name="mail"),
+        "box-zulu": service(name="zulu"),
+        "box-alpha": service(name="alpha"),
+        "box-db": service(port=5432),
+        "shared": service(name="shared"),
+    }
+    catalog = build(page, services, lambda key, title: f"{title}-icon")
+    assert catalog.items["box-paperless"].icon == "file"  # an icons: entry wins
+    assert catalog.items["box-alpha"].icon == "alpha-icon"
+    # launchable, in no group, not dismissed, not shadowed by a page entry; by title
+    assert [item.key for item in catalog.new] == ["box-alpha", "box-zulu"]
+    assert build(page, services).items["box-alpha"].icon is None

@@ -249,3 +249,28 @@ def test_a_section_that_is_not_a_mapping_is_refused(tmp_path: Path) -> None:
     target.write_text("columns:\n- - group: G\nbookmarks: [x]\n")
     with pytest.raises(pagefile.EditError, match="bookmarks is not a mapping"):
         run(target, pagefile.add_link("X", "x.example.net", 0, 0, taken=()))
+
+
+def test_set_icon_and_back_to_the_default(path: Path) -> None:
+    text = run(path, pagefile.set_icon("a", "github"))
+    assert parse(text).icons == {"a": "github"}
+    text = run(path, pagefile.set_icon("a", ""))
+    assert "icons" not in text
+    with pytest.raises(pagefile.EditError, match="invalid"):
+        run(path, pagefile.set_icon("a", "../x.svg"))
+
+
+def test_dismiss_appends_once_on_one_line(path: Path) -> None:
+    run(path, pagefile.dismiss("mail"))
+    text = run(path, pagefile.dismiss("flame"))
+    run(path, pagefile.dismiss("mail"))
+    assert "dismissed: [mail, flame]" in path.read_text()
+    assert parse(text).dismissed == ["mail", "flame"]
+    assert "# written by hand: keep me" in text
+
+
+def test_dismissed_that_is_not_a_list_is_refused(tmp_path: Path) -> None:
+    target = tmp_path / "page.yaml"
+    target.write_text("dismissed: {a: 1}\n")
+    with pytest.raises(pagefile.EditError, match="dismissed is not a list"):
+        run(target, pagefile.dismiss("x"))

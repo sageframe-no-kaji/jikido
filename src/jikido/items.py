@@ -5,7 +5,8 @@ Tunnel rows follow the same pattern: their `name` is the public hostname. A row 
 has no address a browser can use, so it can sit in a group as plain text but is not launchable.
 """
 
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import cast
 from urllib.parse import urlsplit
@@ -36,11 +37,13 @@ class GroupView:
 
 @dataclass(frozen=True)
 class Catalog:
-    """Every known item by key, the grid resolved to items, and what could not be resolved."""
+    """Every known item by key, the grid resolved to items, and what could not be resolved.
+    `new` is every launchable inventory service no group holds and none has dismissed."""
 
     items: dict[str, Item]
     columns: list[list[GroupView]]
     notices: list[str]
+    new: list[Item] = field(default_factory=list)
 
     def launchable(self) -> list[Item]:
         """Items the bar can open."""
@@ -70,8 +73,12 @@ def load_services(data_dir: Path) -> tuple[dict[str, Service], list[str]]:
     return model.services, []
 
 
-def build(page: Page, services: dict[str, Service]) -> Catalog:
-    """Resolve the page against the inventory. Page entries win a key they share with it."""
+IconDefault = Callable[[str, str], str | None]
+
+
+def build(page: Page, services: dict[str, Service], icon: IconDefault | None = None) -> Catalog:
+    """Resolve the page against the inventory. Page entries win a key they share with it.
+    icon gives an item with no `icons:` entry its icon by name."""
     notices: list[str] = []
     items: dict[str, Item] = {}
     for key, service in services.items():
@@ -102,6 +109,10 @@ def build(page: Page, services: dict[str, Service]) -> Catalog:
             host=own.host or urlsplit(own.url).hostname,
             icon=page.icons.get(key),
         )
+    if icon is not None:
+        for key, item in items.items():
+            if item.icon is None:
+                items[key] = replace(item, icon=icon(key, item.title))
     columns: list[list[GroupView]] = []
     for column in page.columns:
         views: list[GroupView] = []
@@ -114,4 +125,10 @@ def build(page: Page, services: dict[str, Service]) -> Catalog:
                 held.append(items.get(key) or Item(key=key, title=key, url=None, host=None))
             views.append(GroupView(title=group.group, items=held))
         columns.append(views)
-    return Catalog(items=items, columns=columns, notices=notices)
+    placed = {key for column in page.columns for group in column for key in group.items}
+    skip = placed | set(page.dismissed) | set(page.bookmarks) | set(page.services)
+    new = sorted(
+        (items[key] for key in services if key not in skip and items[key].url is not None),
+        key=lambda item: (item.title.lower(), item.key),
+    )
+    return Catalog(items=items, columns=columns, notices=notices, new=new)

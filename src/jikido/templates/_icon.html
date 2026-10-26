@@ -3,3 +3,8 @@
   {%- else -%}<span class="icon mdi mdi-{{ item.icon or 'bookmark-outline' }}" aria-hidden="true"></span>
   {%- endif -%}
 {%- endmacro %}
+{% macro named(name) -%}
+  {%- if name and "." in name -%}<img class="icon" src="/icons/{{ name }}" alt="">
+  {%- else -%}<span class="icon mdi mdi-{{ name or 'bookmark-outline' }}" aria-hidden="true"></span>
+  {%- endif -%}
+{%- endmacro %}

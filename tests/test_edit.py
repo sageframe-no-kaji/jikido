@@ -229,3 +229,47 @@ def test_assets_carry_their_hash(client: TestClient) -> None:
     assert "/static/page.css?v=" in html and "/static/bar.js?v=" in html
     url = html.split('href="/static/page.css?v=')[1].split('"')[0]
     assert len(url) == 12 and client.get("/static/page.css?v=" + url).status_code == 200
+
+
+def test_icon_routes_need_the_session(editable: Settings) -> None:
+    client = TestClient(create_app(editable))
+    assert client.get("/partials/icons?key=a&q=git").status_code == 401
+    upload = client.post("/edit/icon?key=a&name=x.svg", content=b"<svg/>")
+    assert upload.status_code == 401
+    assert not (editable.data_dir / "icons").exists()
+
+
+def test_icon_search_set_and_default(editable: Settings, editor: TestClient) -> None:
+    html = editor.get("/partials/icons?key=a&q=github").text
+    assert 'data-set-icon="github"' in html and "mdi-github" in html
+    assert "No icon by that name" in editor.get("/partials/icons?key=a&q=zzzzqq").text
+    editor.post("/edit/set-icon", json={"version": version(editable), "key": "a", "icon": "star"})
+    assert "icons:\n  a: star" in (editable.data_dir / "page.yaml").read_text()
+    dialog = editor.get("/partials/item?key=a").text
+    assert "use the one by name" in dialog and "mdi-star" in dialog
+
+
+def test_upload_then_it_is_found_and_served(editable: Settings, editor: TestClient) -> None:
+    response = editor.post("/edit/icon?key=a&name=Beta.svg", content=b"<svg></svg>")
+    assert response.headers["X-Jikido-Icon"] == "beta.svg"
+    assert 'data-set-icon="beta.svg"' in response.text and '<img class="icon"' in response.text
+    served = editor.get("/icons/beta.svg")
+    assert served.headers["X-Content-Type-Options"] == "nosniff"
+    # b (titled Beta) is named like the icon, so it shows it with no icons: entry
+    assert 'src="/icons/beta.svg"' in editor.get("/partials/grid").text
+    refused = editor.post("/edit/icon?key=a&name=beta.svg", content=b"<svg></svg>")
+    assert refused.headers["X-Jikido-Refused"] == "1" and "already in icons/" in refused.text
+
+
+def test_new_services_pane_count_place_and_dismiss(stocked: Settings, editor: TestClient) -> None:
+    with (stocked.data_dir / "page.yaml").open("a") as page:
+        page.write("links: {domain: example.net}\n")
+    assert '<span class="count">1</span>' in editor.get("/").text
+    grid = editor.get("/partials/grid?edit=1").text
+    assert 'data-place="box-notes"' in grid and 'data-new-count="1"' in grid
+    assert '<option value="1:0">Play</option>' in grid
+    assert 'class="new-pane"' not in editor.get("/partials/grid").text  # edit mode only
+    editor.post("/edit/dismiss", json={"version": version(stocked), "key": "box-notes"})
+    assert "dismissed: [box-notes]" in (stocked.data_dir / "page.yaml").read_text()
+    assert 'class="new-pane"' not in editor.get("/partials/grid?edit=1").text
+    assert 'class="count"' not in editor.get("/").text

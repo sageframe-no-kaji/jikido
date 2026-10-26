@@ -31,8 +31,10 @@
         </span>
       </template>
       <button type="button" class="corner-button" x-show="!editing" @click="toggle()"
-              aria-label="Edit the page" title="Edit the page">
+              aria-label="Edit the page"
+              title="Edit the page{% if new_count %}: {{ new_count }} new service{{ 's' if new_count != 1 }}{% endif %}">
         <span class="mdi mdi-pencil-outline" aria-hidden="true"></span>
+        {% if new_count %}<span class="count">{{ new_count }}</span>{% endif %}
       </button>
     </div>
     <dialog id="editor-dialog" class="editor-dialog"></dialog>

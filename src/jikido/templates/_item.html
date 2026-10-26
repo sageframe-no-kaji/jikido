@@ -1,3 +1,4 @@
+{% from "_icon.html" import icon %}
 <div class="dialog-head">
   <h3>{{ item.title if item else key }}</h3>
   <button type="button" class="tool" data-close title="Close"><span class="mdi mdi-close" aria-hidden="true"></span></button>
@@ -23,4 +24,16 @@
     <button type="submit">save</button>
   </div>
 </form>
+<div class="icon-section">
+  <p class="dialog-label">Icon</p>
+  <div class="icon-current">
+    {{ icon(item) }}
+    <span class="dialog-note">{% if chosen %}{{ chosen }}{% elif item.icon %}{{ item.icon }}, by name{% else %}none yet{% endif %}</span>
+    {% if chosen %}<button type="button" class="link" data-set-icon="" data-key="{{ key }}">use the one by name</button>{% endif %}
+  </div>
+  <input class="icon-filter" type="search" placeholder="search icons" aria-label="Search icons" data-key="{{ key }}">
+  <div class="icon-found"></div>
+  <label class="upload"><span class="link">upload your own</span>
+    <input type="file" accept=".svg,.png,.jpg,.jpeg,.webp,.ico" data-upload-icon="{{ key }}"></label>
+</div>
 {% endif %}

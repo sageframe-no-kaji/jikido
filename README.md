@@ -75,9 +75,9 @@ Python 3.12+ with uv. FastAPI serves the pages and the push API. Jinja2 renders 
 
 | | |
 |---|---|
-| Now | The page: header, weather, daily message, groups written by hand in `page.yaml` ([format](docs/page.md)), the bar and `?q=`. Inventory and page sets pushed in and served. |
-| Next | Edit mode and the grid. |
-| Later | Icons and new services. Lists. Checker and act-now. Reports. Komodo and Kuma readers. v1.0, then public release. |
+| Now | The page: header, weather, daily message, groups in `page.yaml` ([format](docs/page.md)), the bar and `?q=`. Edit mode behind a password: drag groups and items, add items and links, edit titles, icons, the header and the messages, place or dismiss new inventory services. Inventory and page sets pushed in and served. |
+| Next | The lists. |
+| Later | Checker and act-now. Reports. Komodo and Kuma readers. v1.0, then public release. |
 
 ## Installation
 
@@ -113,6 +113,10 @@ ruff, mypy strict and pytest with a 90% coverage floor run as pre-commit hooks. 
 ## Privacy
 
 No telemetry, accounts or analytics. The only request Jikidō makes outside your network is the weather lookup to Open-Meteo. It never writes to your inventory, Komodo or Kuma.
+
+## Credits
+
+The page's look follows [Flame](https://github.com/pawelmalak/flame) by Paweł Malak, which was inspired in turn by [SUI](https://github.com/jeroenpardon/sui) by Jeroen Pardon. Jikidō takes no code from either. Icons are [Material Design Icons](https://pictogrammers.com/library/mdi/); the type is Roboto. Their licenses are in `src/jikido/static/LICENSES.md`.
 
 ## License
 

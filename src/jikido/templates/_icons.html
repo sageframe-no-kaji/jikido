@@ -1,0 +1,9 @@
+{% from "_icon.html" import named %}
+{% if error %}<p class="dialog-error">{{ error }}</p>{% endif %}
+<div class="icon-results">
+  {% for name in names %}
+  <button type="button" class="icon-choice" data-set-icon="{{ name }}" data-key="{{ key }}" title="{{ name }}">{{ named(name) }}</button>
+  {% else %}
+  <p class="dialog-note">No icon by that name.</p>
+  {% endfor %}
+</div>

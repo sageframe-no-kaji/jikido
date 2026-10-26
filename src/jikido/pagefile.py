@@ -7,14 +7,13 @@ is checked against the schema before it replaces the file, whole, with the file'
 
 import hashlib
 import io
-import re
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
-from jikido import page
+from jikido import icons, page
 from jikido.storage import write_atomic
 
 MAX_TITLE = 60
@@ -202,7 +201,7 @@ def mapping(doc: CommentedMap, name: str) -> CommentedMap:
 
 def slug(text: str, taken: Collection[str]) -> str:
     """A key for a new link: the title in lower case, words joined by `-`, unique."""
-    base = "-".join(re.findall(r"[a-z0-9]+", text.lower())) or "link"
+    base = icons.words(text) or "link"
     key, n = base, 1
     while key in taken:
         n += 1
@@ -295,5 +294,34 @@ def set_header(fields: Mapping[str, object]) -> Operation:
                 header.pop(name, None)
             else:
                 header[name] = value
+
+    return operation
+
+
+def set_icon(key: str, name: str) -> Operation:
+    """Give an item an icon; an empty name removes the entry, so the default by name shows."""
+
+    def operation(doc: CommentedMap) -> None:
+        icons = mapping(doc, "icons")
+        if name:
+            icons[key] = name
+        else:
+            icons.pop(key, None)
+
+    return operation
+
+
+def dismiss(key: str) -> Operation:
+    """Take a service out of the new-services pane for good."""
+
+    def operation(doc: CommentedMap) -> None:
+        if doc.get("dismissed") is None:
+            doc["dismissed"] = flow([])
+        dismissed = doc["dismissed"]
+        if not isinstance(dismissed, CommentedSeq):
+            raise EditError("dismissed is not a list")
+        dismissed.fa.set_flow_style()
+        if key not in dismissed:
+            dismissed.append(key)
 
     return operation
