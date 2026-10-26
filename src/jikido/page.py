@@ -41,6 +41,7 @@ class Header(Strict):
     units: Literal["metric", "imperial"] = "metric"
     timezone: str = "UTC"
     messages: bool = True
+    message_every: int = Field(default=1440, ge=1)  # minutes; 1440 is once a day
 
     @field_validator("timezone")
     @classmethod

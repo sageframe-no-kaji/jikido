@@ -21,7 +21,7 @@
 - **Lists.** `tasks.md`, a markdown checklist. Each `##` section is a list pane. Add, tick, edit, delete and reorder on the page or in any editor. A page write is refused if the file changed since the page read it. Once a day, daily items reset, ticked items clear, unticked items carry over. Reporters can add read-only items, shown in a different tone.
 - **New services.** A pane lists inventory services not yet placed, and running Komodo stacks with no inventory entry. Place or dismiss each. Absent when nothing is waiting.
 - **Pages.** Push a set of static HTML pages and Jikidō serves them under `/docs/` with their relative links intact.
-- **Header.** Logo, greeting by time of day, date linked to a calendar URL you set, weather from Open-Meteo, and an optional daily message from a list you keep.
+- **Header.** Logo, greeting by time of day, date linked to a calendar URL you set, weather from Open-Meteo, and an optional message from a list you keep, changing once a day or as often as you set.
 
 ## Using it
 

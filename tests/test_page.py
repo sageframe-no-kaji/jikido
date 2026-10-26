@@ -121,3 +121,10 @@ def test_widgets() -> None:
 def test_widgets_refused(text: str, problem: str) -> None:
     with pytest.raises(ValueError, match=problem):
         parse(text)
+
+
+def test_message_every() -> None:
+    assert Page().header.message_every == 1440
+    assert parse("header: {message_every: 240}\n").header.message_every == 240
+    with pytest.raises(ValueError, match=r"header\.message_every"):
+        parse("header: {message_every: 0}\n")

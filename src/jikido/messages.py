@@ -1,11 +1,12 @@
-"""The daily message: one entry from `messages.txt`, the same all day.
+"""The message: one entry from `messages.txt`, changing every so many minutes (once a day by
+default), on the clock in the page's time zone.
 
 Entries are separated by a line of `---`. A last line beginning `— ` is the attribution.
 The dataset's copy replaces the shipped default; edit mode writes that copy.
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import datetime
 from pathlib import Path
 
 from jikido import pagefile
@@ -54,15 +55,17 @@ def source(data_dir: Path) -> Path:
     return own if own.is_file() else DEFAULTS_DIR / "messages.txt"
 
 
-def today(data_dir: Path, day: date) -> Message | None:
-    """The entry for day: day number modulo the count, so the file's order cycles."""
+def current(data_dir: Path, now: datetime, every: int) -> Message | None:
+    """The entry for the `every`-minute slot that `now` falls in, counted from midnight of day
+    one in the clock's own zone, modulo the count, so the file's order cycles."""
     try:
         messages = parse(source(data_dir).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError):
         return None
     if not messages:
         return None
-    return messages[day.toordinal() % len(messages)]
+    minute = now.toordinal() * 1440 + now.hour * 60 + now.minute
+    return messages[(minute // every) % len(messages)]
 
 
 def text(data_dir: Path) -> str:

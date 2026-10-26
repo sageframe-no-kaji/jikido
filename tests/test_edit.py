@@ -210,9 +210,16 @@ def test_edit_and_delete_through_the_routes(editable: Settings, editor: TestClie
 def test_settings_dialog_and_saves(editable: Settings, editor: TestClient) -> None:
     html = editor.get("/partials/settings").text
     assert 'name="timezone" value="UTC"' in html and "<textarea" in html
-    body = {"version": version(editable), "name": "Tyro", "latitude": 42.4, "units": "imperial"}
+    body = {
+        "version": version(editable),
+        "name": "Tyro",
+        "latitude": 42.4,
+        "units": "imperial",
+        "message_every": 240,
+    }
     assert "X-Jikido-Refused" not in editor.post("/edit/header", json=body).headers
     page = (editable.data_dir / "page.yaml").read_text()
+    assert "message_every: 240" in page
     assert "name: Tyro" in page and "latitude: 42.4" in page and "# hand comment" in page
     assert "Good" in editor.get("/partials/header").text and "Tyro" in editor.get("/").text
 

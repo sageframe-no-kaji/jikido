@@ -16,11 +16,12 @@ header:
   name: Ada                     # the greeting: "Good morning, Ada"
   logo: logo.svg                # a file in the data folder's icons/
   calendar: https://calendar.example.com/   # where the date links
-  timezone: Europe/London       # IANA name; greeting, clock and daily message. Default UTC
+  timezone: Europe/London       # IANA name; greeting, clock and message. Default UTC
   latitude: 51.50               # weather; no location, no weather
   longitude: -0.12
   units: metric                 # or imperial
-  messages: true                # the daily message from messages.txt
+  messages: true                # a message from messages.txt
+  message_every: 1440           # minutes until the next one; the default is once a day
 
 links:
   domain: example.net

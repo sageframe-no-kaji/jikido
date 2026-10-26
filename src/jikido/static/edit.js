@@ -143,6 +143,7 @@ async function submitForm(form) {
       longitude: number(field("longitude")),
       units: field("units"),
       messages: form.elements.messages.checked,
+      message_every: number(field("message_every")),
     };
     if (!(await send("header", header))) return;
     const text = field("text");

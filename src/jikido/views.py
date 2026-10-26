@@ -63,6 +63,7 @@ class HeaderEdit(BaseModel):
     longitude: float | None = None
     units: str = ""
     messages: bool = True
+    message_every: int | None = None
 
 
 class MessagesEdit(BaseModel):
@@ -160,7 +161,11 @@ def make_router(
             "date": f"{now:%A}, {now.day} {now:%B} {now:%Y}",
             "time": f"{now:%H:%M}",
             "weather": reading,
-            "message": messages.today(settings.data_dir, now.date()) if header.messages else None,
+            "message": (
+                messages.current(settings.data_dir, now, header.message_every)
+                if header.messages
+                else None
+            ),
         }
 
     def grid_context(

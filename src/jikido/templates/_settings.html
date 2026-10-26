@@ -16,7 +16,10 @@
       </select>
     </label>
   </div>
-  <label class="check"><input name="messages" type="checkbox"{% if header.messages %} checked{% endif %}> Show the daily message</label>
+  <div class="row">
+    <label class="check"><input name="messages" type="checkbox"{% if header.messages %} checked{% endif %}> Show a message</label>
+    <label>A new one every <input name="message_every" type="number" min="1" step="1" value="{{ header.message_every }}"> <span class="hint">minutes; 1440 is once a day</span></label>
+  </div>
   <label>Messages <span class="hint">one entry each, separated by a line of <code>---</code>; a last line starting <code>— </code> is the attribution</span>
     <textarea name="text" rows="12" spellcheck="false">{{ messages_text }}</textarea>
   </label>
