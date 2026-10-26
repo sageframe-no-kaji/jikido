@@ -5,6 +5,7 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urljoin
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -17,6 +18,7 @@ from jikido.app import PACKAGE_DIR, create_app
 from jikido.config import Settings
 from jikido.page import PageStore
 from jikido.views import greeting
+from jikido.watch import Finding, host, service
 from jikido.weather import Reading, Weather
 
 PAGE = """\
@@ -208,3 +210,28 @@ def test_clock_uses_the_page_time_zone(settings: Settings, dataset: Path) -> Non
     header = TestClient(app).get("/partials/header").text
     assert "Good afternoon, Ada" in header  # 12:30 in London, summer time
     assert "Wednesday, 1 July 2026" in header and "12:30" in header
+
+
+def test_the_light_and_act_now(client: TestClient, dataset: Path) -> None:
+    grid = client.get("/partials/grid").text
+    assert 'data-key="box-paperless" class="ok"' in grid  # checked at its address
+    assert 'data-key="mqtt">' in grid  # no address and no hosts.yaml: nothing watches it
+    assert 'data-key="vine">' in grid and "act-now" not in grid
+    (dataset / "inventory" / "hosts.yaml").write_text(
+        "hosts:\n  box: {network: {ip_lan: 192.0.2.1}}\n"
+    )
+    assert 'data-key="mqtt" class="ok"' in client.get("/partials/grid").text
+
+    watch = client.app.state.watch  # type: ignore[attr-defined]  # Starlette types .app as ASGIApp
+    now = datetime.now(UTC)
+    watch.publish("checker", {service("box-paperless"): Finding("fail", "answered 502", now)})
+    grid = client.get("/partials/grid").text
+    assert 'data-key="box-paperless" class="fail"' in grid
+    london = now.astimezone(ZoneInfo("Europe/London"))
+    assert f"answered 502 since {london:%H:%M}" in grid and "· on box" in grid
+
+    earlier = datetime(2026, 1, 2, 9, 30, tzinfo=UTC)
+    watch.publish("checker", {host("box"): Finding("fail", "not answering ping", earlier)})
+    grid = client.get("/partials/grid").text
+    assert 'data-key="mqtt" class="fail"' in grid
+    assert "not answering ping since 2 Jan 09:30" in grid and "2 services on it" in grid

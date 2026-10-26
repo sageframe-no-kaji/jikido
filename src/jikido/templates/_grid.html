@@ -1,4 +1,14 @@
 {% from "_icon.html" import icon %}
+{% if act_now %}
+<section class="act-now" aria-label="Act now">
+  <ul>
+    {% for line, since in act_now %}
+    <li><span class="what">{{ line.title }}</span> {{ line.problem }} since {{ since }}
+      {%- if line.where %}<span class="where"> · {{ line.where }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if editing %}{% for notice in notices %}<p class="notice">{{ notice }}</p>{% endfor %}{% endif %}
 {% if editing and new_items %}
 <section class="new-pane">
@@ -43,10 +53,12 @@
       <ul data-col="{{ col }}" data-index="{{ loop.index0 }}">
         {% set group_index = loop.index0 %}
         {% for item in group.items %}
-        <li data-key="{{ item.key }}">
+        {% set state = states.get(item.key) %}
+        <li data-key="{{ item.key }}"{% if state %} class="{{ state }}"{% endif %}>
           {% if item.url %}<a href="{{ item.url }}"{% if item.host %} title="{{ item.host }}"{% endif %}>
           {%- else %}<span class="plain"{% if item.host %} title="{{ item.host }}"{% endif %}>{% endif %}
             {{ icon(item) }}<span class="title">{{ item.title }}</span>
+            {%- if state %}<span class="dot" title="{{ 'not answering' if state == 'fail' else 'watched' }}"></span>{% endif %}
           {%- if item.url %}</a>{% else %}</span>{% endif %}
           {% if editing %}
           <button type="button" class="tool" data-edit="edit-item" data-key="{{ item.key }}"

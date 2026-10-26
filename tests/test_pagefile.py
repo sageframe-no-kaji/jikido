@@ -274,3 +274,21 @@ def test_dismissed_that_is_not_a_list_is_refused(tmp_path: Path) -> None:
     target.write_text("dismissed: {a: 1}\n")
     with pytest.raises(pagefile.EditError, match="dismissed is not a list"):
         run(target, pagefile.dismiss("x"))
+
+
+def test_edit_item_notes(path: Path) -> None:
+    text = run(path, pagefile.edit_item("svc", "", "", "  restart   it "))
+    assert parse(text).notes == {"svc": "restart it"}
+    text = run(path, pagefile.edit_item("svc", "Service", ""))
+    assert parse(text).notes == {"svc": "restart it"}  # no note sent, the note stays
+    text = run(path, pagefile.edit_item("svc", "Service", "", ""))
+    assert "notes" not in text
+    run(path, pagefile.edit_item("svc", "Service", "", ""))  # nothing to remove
+    with pytest.raises(pagefile.EditError, match="a note is at most"):
+        pagefile.edit_item("svc", "", "", "x" * 201)
+
+
+def test_delete_link_clears_its_note(tmp_path: Path) -> None:
+    target = tmp_path / "page.yaml"
+    target.write_text("bookmarks:\n  a: {title: A, url: https://a.example.net}\nnotes: {a: hi}\n")
+    assert "notes" not in run(target, pagefile.delete_link("a"))

@@ -130,7 +130,8 @@ async function submitForm(form) {
     const at = { col: Number(data.col), index: Number(data.index) };
     if (await send("add-link", { ...at, title: field("title"), url: field("url") })) closeDialog();
   } else if (data.form === "edit-item") {
-    if (await send("edit-item", { key: data.key, title: field("title"), url: field("url") })) {
+    const edit = { key: data.key, title: field("title"), url: field("url"), note: field("note") };
+    if (await send("edit-item", edit)) {
       closeDialog();
     }
   } else if (data.form === "settings") {

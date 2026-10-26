@@ -37,7 +37,7 @@ bookmarks:                      # anything that is not a service
   vine: {title: Amazon Vine, url: https://www.example.com/vine}
 
 services:                       # services defined here, for anyone with no inventory to push
-  printer: {title: Printer, url: http://printer.example.net, host: shelf}
+  printer: {title: Printer, url: http://printer.example.net, host: shelf}   # check: false to leave it unwatched
 
 titles:                         # display names, mostly for inventory services
   paperless: Paperless
@@ -45,6 +45,9 @@ titles:                         # display names, mostly for inventory services
 icons:                          # an MDI name, or a file in the data folder's icons/
   paperless: paperless.svg
   vine: sprout
+
+notes:                          # what act-now says to do when the item is red
+  paperless: restart the stack in Komodo
 
 dismissed: [old-wiki]           # inventory services kept out of edit mode's New pane
 ```
@@ -70,6 +73,27 @@ An icon is a [Material Design Icons](https://pictogrammers.com/library/mdi/) nam
 title, or its key after the host prefix (`attic-paperless` → `paperless.svg`), else the MDI icon
 of that name, else a plain bookmark. In edit mode, an item's pencil searches both sets and
 uploads new icons into `icons/` (up to 512 KB; an existing name is not replaced).
+
+## The light
+
+Jikidō checks every 15 seconds, all at once, the way you reach each thing:
+
+- every service with `check: true` (the default) that has an address: an inventory service at
+  its `pattern` address, a page service at its `url`. Any answer below 500 is up, a login page
+  or a redirect included. A 5xx, a refused connection, a certificate error or no answer in
+  4 seconds is down.
+- every host in the inventory's `hosts.yaml` whose `status` is unset or `active`, pinged at its
+  `ip_lan` and `ip_tailscale`. Any address answering is up.
+
+A failure is tried again 5 seconds later; only a second failure counts. Every watched item
+carries a small grey dot. When it is down the dot and the name turn red, in place, and the
+*act-now* pane above the grid says what is wrong, since when, and where to look: the item's
+`notes:` entry if it has one (set it in edit mode with the item's pencil), else its host and
+container. When a host is down, everything on it turns red and act-now shows one line for the
+host. An item nothing watches, such as a bookmark, has no dot. Nothing is ever green.
+
+The page cannot report the machine it runs on or the proxy in front of it: if either is down,
+the page does not load.
 
 ## New services
 

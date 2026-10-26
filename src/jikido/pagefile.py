@@ -17,6 +17,7 @@ from jikido import icons, page
 from jikido.storage import write_atomic
 
 MAX_TITLE = 60
+MAX_NOTE = 200
 
 Operation = Callable[[CommentedMap], None]
 
@@ -81,7 +82,7 @@ def apply(path: Path, sent: str, operation: Callable[[CommentedMap], None]) -> N
 def prune(doc: CommentedMap) -> None:
     """Drop an item section left empty: ruamel writes an empty mapping under a comment as
     YAML it cannot read back."""
-    for name in ("bookmarks", "services", "titles", "icons"):
+    for name in ("bookmarks", "services", "titles", "icons", "notes"):
         if isinstance(doc.get(name), CommentedMap) and not doc[name]:
             del doc[name]
 
@@ -236,13 +237,21 @@ def add_link(name: str, url: str, col: int, index: int, taken: Collection[str]) 
     return operation
 
 
-def edit_item(key: str, name: str, url: str) -> Operation:
-    """Change an item's title where it comes from; a bookmark's or page service's URL too."""
+def edit_item(key: str, name: str, url: str, note: str | None = None) -> Operation:
+    """Change an item's title where it comes from; a bookmark's or page service's URL too.
+    A note, when given, is what act-now says to do when the item is red; empty removes it."""
     clean = " ".join(name.split())
     if len(clean) > MAX_TITLE:
         raise EditError(f"a title is at most {MAX_TITLE} characters")
+    said = None if note is None else " ".join(note.split())
+    if said is not None and len(said) > MAX_NOTE:
+        raise EditError(f"a note is at most {MAX_NOTE} characters")
 
     def operation(doc: CommentedMap) -> None:
+        if said:
+            mapping(doc, "notes")[key] = said
+        elif said is not None and isinstance(doc.get("notes"), CommentedMap):
+            doc["notes"].pop(key, None)
         for kind in ("bookmarks", "services"):
             entries = doc.get(kind)
             if isinstance(entries, CommentedMap) and key in entries:
@@ -264,14 +273,15 @@ def edit_item(key: str, name: str, url: str) -> Operation:
 
 
 def delete_link(key: str) -> Operation:
-    """A bookmark gone entirely: its entry, its title and icon, and every group's mention."""
+    """A bookmark gone entirely: its entry, its title, icon and note, and every group's
+    mention."""
 
     def operation(doc: CommentedMap) -> None:
         bookmarks = doc.get("bookmarks")
         if not isinstance(bookmarks, CommentedMap) or key not in bookmarks:
             raise StaleError
         del bookmarks[key]
-        for name in ("titles", "icons"):
+        for name in ("titles", "icons", "notes"):
             found = doc.get(name)
             if isinstance(found, CommentedMap):
                 found.pop(key, None)

@@ -17,10 +17,11 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from jikido import docs, icons, items, messages, pagefile, session
+from jikido import checker, docs, icons, items, messages, pagefile, session
 from jikido.config import Settings
 from jikido.match import resolve
 from jikido.page import IMAGE_SUFFIXES, Header, Page, PageStore
+from jikido.watch import Line, Watch
 from jikido.weather import Weather
 
 ICON_SUFFIXES = frozenset(IMAGE_SUFFIXES)
@@ -48,6 +49,7 @@ class Edit(BaseModel):
     to_pos: int = 0
     url: str = ""
     icon: str = ""
+    note: str | None = None
 
 
 class HeaderEdit(BaseModel):
@@ -80,7 +82,7 @@ OPERATIONS: dict[str, Callable[[Edit, Collection[str]], pagefile.Operation]] = {
     "remove-group": lambda e, _: pagefile.remove_group(e.col, e.index),
     "add-item": lambda e, _: pagefile.add_item(e.key, e.col, e.index),
     "add-link": lambda e, taken: pagefile.add_link(e.title, e.url, e.col, e.index, taken),
-    "edit-item": lambda e, _: pagefile.edit_item(e.key, e.title, e.url),
+    "edit-item": lambda e, _: pagefile.edit_item(e.key, e.title, e.url, e.note),
     "delete-link": lambda e, _: pagefile.delete_link(e.key),
     "set-icon": lambda e, _: pagefile.set_icon(e.key, e.icon),
     "dismiss": lambda e, _: pagefile.dismiss(e.key),
@@ -112,11 +114,14 @@ def make_router(
     weather: Weather,
     templates: Jinja2Templates,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    watch: Watch | None = None,
 ) -> APIRouter:
     """Routes that read the dataset and render; nothing here writes."""
     router = APIRouter()
     icons_dir = settings.data_dir / "icons"
     page_path = settings.data_dir / "page.yaml"
+
+    watch = watch or Watch()
 
     def catalog() -> tuple[items.Catalog, list[str]]:
         page, notices = store.load()
@@ -126,6 +131,23 @@ def make_router(
             page, services, lambda key, title: icons.default(key, title, files, mdi)
         )
         return built, notices + problems + built.notices
+
+    def status(built: items.Catalog) -> dict[str, Any]:
+        """Each watched item's state for its dot, and act-now's lines in the page's zone."""
+        page, _ = store.load()
+        services, _ = items.load_services(settings.data_dir)
+        hosts, _ = items.load_hosts(settings.data_dir)
+        picture = watch.picture(checker.watched(page, services, hosts, built.items))
+        zone, today = page.header.zone, clock().astimezone(page.header.zone).date()
+
+        def since(line: Line) -> str:
+            at = line.since.astimezone(zone)
+            return f"{at:%H:%M}" if at.date() == today else f"{at.day} {at:%b} {at:%H:%M}"
+
+        return {
+            "states": picture.states,
+            "act_now": [(line, since(line)) for line in picture.act_now],
+        }
 
     def header_context(header: Header) -> dict[str, Any]:
         now = clock().astimezone(header.zone)
@@ -144,7 +166,7 @@ def make_router(
     def grid_context(
         built: items.Catalog, notices: list[str], editing: bool = False
     ) -> dict[str, Any]:
-        return {
+        return status(built) | {
             "columns": built.columns,
             "bar_items": [asdict(item) for item in built.launchable()],
             "notices": notices,
@@ -260,6 +282,7 @@ def make_router(
             "kind": kind(current, key, built.items),
             "override": current.titles.get(key, ""),
             "chosen": current.icons.get(key),
+            "note": current.notes.get(key, ""),
         }
         return templates.TemplateResponse(request, "_item.html", context)
 

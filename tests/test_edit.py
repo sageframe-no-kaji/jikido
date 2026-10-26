@@ -198,9 +198,10 @@ def test_item_dialog_by_kind(stocked: Settings, editor: TestClient) -> None:
 
 
 def test_edit_and_delete_through_the_routes(editable: Settings, editor: TestClient) -> None:
-    body = {"version": version(editable), "key": "a", "title": "Alpha", "url": ""}
+    body = {"version": version(editable), "key": "a", "title": "Alpha", "url": "", "note": "ring"}
     editor.post("/edit/edit-item", json=body)
     assert "{title: Alpha," in (editable.data_dir / "page.yaml").read_text()
+    assert 'value="ring"' in editor.get("/partials/item?key=a").text
     editor.post("/edit/delete-link", json={"version": version(editable), "key": "a"})
     page = (editable.data_dir / "page.yaml").read_text()
     assert "items: [b]" in page and "Alpha" not in page

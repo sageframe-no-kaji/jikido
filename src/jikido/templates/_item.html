@@ -19,6 +19,8 @@
   {% else %}
   <label>URL <input name="url" value="{{ item.url }}" required></label>
   {% endif %}
+  <label>Note <input name="note" value="{{ note }}" maxlength="200"
+    placeholder="what to do when it is red"></label>
   <div class="row end">
     {% if kind == "bookmark" %}<button type="button" class="danger" data-delete-link="{{ key }}">delete link</button>{% endif %}
     <button type="submit">save</button>

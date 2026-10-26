@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import cast
 from urllib.parse import urlsplit
 
-from jikido.inventory import InventoryError, Service, ServicesFile, validate
+from jikido.inventory import Host, HostsFile, InventoryError, Service, ServicesFile, validate
 from jikido.page import IMAGE_SUFFIXES, Links, Page
 
 
@@ -71,6 +71,20 @@ def load_services(data_dir: Path) -> tuple[dict[str, Service], list[str]]:
     except InventoryError as exc:
         return {}, [str(exc)]
     return model.services, []
+
+
+def load_hosts(data_dir: Path) -> tuple[dict[str, Host], list[str]]:
+    """The last pushed hosts.yaml; no file means no hosts to ping."""
+    path = data_dir / "inventory" / "hosts.yaml"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}, []
+    try:
+        model = cast(HostsFile, validate("hosts", text))
+    except InventoryError as exc:
+        return {}, [str(exc)]
+    return model.hosts, []
 
 
 IconDefault = Callable[[str, str], str | None]

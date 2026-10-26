@@ -13,9 +13,10 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from jikido import docs, intake, views
+from jikido import checker, docs, intake, items, views
 from jikido.config import Settings
 from jikido.page import PageStore
+from jikido.watch import Watch
 from jikido.weather import Weather
 
 PACKAGE_DIR = Path(__file__).parent
@@ -35,20 +36,30 @@ def create_app(
     settings = settings or Settings.from_env()
     store = PageStore(settings.data_dir / "page.yaml")
     weather = Weather(lambda: store.load()[0].header, client or httpx.AsyncClient())
+    watch = Watch()
+
+    def targets() -> list[checker.Target]:
+        services, _ = items.load_services(settings.data_dir)
+        hosts, _ = items.load_hosts(settings.data_dir)
+        return checker.targets(store.load()[0], services, hosts)
+
+    watcher = checker.Checker(watch, targets, checker.prober(weather.client))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        task = asyncio.create_task(weather.run())
+        tasks = [asyncio.create_task(weather.run()), asyncio.create_task(watcher.run())]
         yield
-        task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
+        for task in tasks:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
         await weather.client.aclose()
 
     app = FastAPI(
         title="Jikidō", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
     )
     app.state.weather = weather
+    app.state.watch = watch
     templates = Jinja2Templates(directory=PACKAGE_DIR / "templates")
     templates.env.globals["asset"] = asset
 
@@ -57,7 +68,7 @@ def create_app(
         return {"status": "ok"}
 
     app.mount("/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static")
-    app.include_router(views.make_router(settings, store, weather, templates))
+    app.include_router(views.make_router(settings, store, weather, templates, watch=watch))
     app.include_router(intake.make_router(settings))
     app.include_router(docs.make_router(settings))
     return app

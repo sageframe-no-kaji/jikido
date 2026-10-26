@@ -119,6 +119,7 @@ class Page(Strict):
     services: dict[str, PageService] = {}
     titles: dict[str, str] = {}
     icons: dict[str, Icon] = {}
+    notes: dict[str, str] = {}
     dismissed: list[str] = []
 
 

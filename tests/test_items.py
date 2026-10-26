@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from jikido.inventory import Service
-from jikido.items import build, launch_url, load_services
+from jikido.items import build, launch_url, load_hosts, load_services
 from jikido.page import Links, parse
 
 LINKS = Links(domain="example.net")
@@ -131,3 +131,15 @@ dismissed: [box-mail]
     # launchable, in no group, not dismissed, not shadowed by a page entry; by title
     assert [item.key for item in catalog.new] == ["box-alpha", "box-zulu"]
     assert build(page, services).items["box-alpha"].icon is None
+
+
+def test_load_hosts(tmp_path: Path) -> None:
+    assert load_hosts(tmp_path) == ({}, [])
+    inventory = tmp_path / "inventory"
+    inventory.mkdir()
+    (inventory / "hosts.yaml").write_text("hosts:\n  box: {network: {ip_lan: 192.0.2.1}}\n")
+    hosts, notices = load_hosts(tmp_path)
+    assert hosts["box"].network.ip_lan == "192.0.2.1" and notices == []
+    (inventory / "hosts.yaml").write_text("hosts:\n  box: {role: nas}\n")
+    hosts, notices = load_hosts(tmp_path)
+    assert hosts == {} and "hosts.box.network" in notices[0]
