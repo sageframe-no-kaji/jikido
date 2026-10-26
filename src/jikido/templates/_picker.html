@@ -1,0 +1,24 @@
+{% from "_icon.html" import icon %}
+<div class="dialog-head">
+  <h3>Add to {{ group.title }}</h3>
+  <button type="button" class="tool" data-close title="Close"><span class="mdi mdi-close" aria-hidden="true"></span></button>
+</div>
+<input class="picker-filter" type="search" placeholder="filter" aria-label="Filter">
+<ul class="picker">
+  {% for item, groups in entries %}
+  <li data-match="{{ item.title|lower }} {{ item.key|lower }}">
+    <button type="button" data-pick="{{ item.key }}" data-col="{{ col }}" data-index="{{ index }}">
+      {{ icon(item) }}<span class="title">{{ item.title }}</span>
+      {% if groups %}<span class="where">{{ groups|join(", ") }}</span>{% endif %}
+    </button>
+  </li>
+  {% endfor %}
+</ul>
+<form class="dialog-form" data-form="add-link" data-col="{{ col }}" data-index="{{ index }}">
+  <p class="dialog-label">New link</p>
+  <div class="row">
+    <input name="title" placeholder="title" aria-label="Title" required maxlength="60">
+    <input name="url" placeholder="https://…" aria-label="URL" required>
+    <button type="submit">add</button>
+  </div>
+</form>

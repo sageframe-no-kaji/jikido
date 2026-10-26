@@ -54,6 +54,20 @@ function bar() {
         if (target.closest && target.closest("input, textarea, select, [contenteditable]")) return;
         this.$refs.input.focus();
       });
+      // Outside edit mode the bar keeps the focus: on load (Safari ignores autofocus), and
+      // whenever a click takes it anywhere but another field, a dialog or the menu.
+      const input = this.$refs.input;
+      const keep = () => {
+        if (document.body.classList.contains("editing")) return;
+        const active = document.activeElement;
+        if (active && active.closest("input, textarea, select, dialog, details, [contenteditable]")) {
+          return;
+        }
+        input.focus({ preventScroll: true });
+      };
+      input.addEventListener("blur", () => setTimeout(keep, 0));
+      document.addEventListener("click", () => setTimeout(keep, 0));
+      keep();
     },
     items() {
       const source = document.getElementById("jikido-items");

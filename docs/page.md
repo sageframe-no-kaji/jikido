@@ -2,9 +2,11 @@
 
 How the page looks. It lives in the data folder and is edited two ways: by hand, and from the
 page in edit mode (the pencil at the top right, behind `JIKIDO_EDIT_PASSWORD`). Edit mode drags
-groups and items, and adds, renames and removes groups. Each page edit rewrites the file and keeps
-every comment written by hand. If the file changed by hand since the page read it, the edit is
-refused and the page reloads. Jikidō reads the file on every refresh, so a saved change shows
+groups and items; adds, renames and removes groups; adds any service or bookmark to a group with
+the group's **+**, or makes a new link there; changes an item's title (and a link's URL) with its
+pencil, or deletes a link; and, under **settings**, changes the header and `messages.txt`. Each
+page edit rewrites the file and keeps every comment written by hand. If the file changed by hand
+since the page read it, the edit is refused and the page reloads. Jikidō reads the file on every refresh, so a saved change shows
 within 30 seconds. A mistake does not
 take the page down: Jikidō keeps showing the last good version and prints one line at the
 bottom of the page naming the problem. Unknown fields are refused, so a typo is reported.
@@ -48,7 +50,9 @@ icons:                          # an MDI name, or a file in the data folder's ic
 ## Items
 
 A group names its items by key: an inventory service's key in `services.yaml`, or a key under
-`bookmarks` or `services` here. If a key is used twice, the entry in `page.yaml` wins.
+`bookmarks` or `services` here. If a key is used twice, the entry in `page.yaml` wins. A key
+that names nothing shows as plain text in its place, with a notice. A link made on the page gets
+its title as its key, in lower case with words joined by `-`.
 
 An inventory service opens at `pattern` when it has `launcher: true`, `status: active` and a
 `name`. A service with no `name` has no address by name; it can sit in a group as plain text but

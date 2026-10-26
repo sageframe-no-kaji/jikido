@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jikidō</title>
-  <link rel="stylesheet" href="/static/mdi/css/materialdesignicons.min.css">
-  <link rel="stylesheet" href="/static/page.css">
-  <script src="/static/htmx.min.js"></script>
-  <script src="/static/Sortable.min.js"></script>
-  <script src="/static/bar.js"></script>
-  <script src="/static/edit.js"></script>
-  <script defer src="/static/alpine.min.js"></script>
+  <link rel="stylesheet" href="{{ asset('mdi/css/materialdesignicons.min.css') }}">
+  <link rel="stylesheet" href="{{ asset('page.css') }}">
+  <script src="{{ asset('htmx.min.js') }}"></script>
+  <script src="{{ asset('Sortable.min.js') }}"></script>
+  <script src="{{ asset('bar.js') }}"></script>
+  <script src="{{ asset('edit.js') }}"></script>
+  <script defer src="{{ asset('alpine.min.js') }}"></script>
 </head>
 <body>
   <nav class="corner">
@@ -25,6 +25,7 @@
       </template>
       <template x-if="editing">
         <span class="editing-controls">
+          <button type="button" @click="openDialog('/partials/settings')">settings</button>
           <button type="button" @click="signOut()">sign out</button>
           <button type="button" class="done" @click="stop()">done</button>
         </span>
@@ -34,6 +35,7 @@
         <span class="mdi mdi-pencil-outline" aria-hidden="true"></span>
       </button>
     </div>
+    <dialog id="editor-dialog" class="editor-dialog"></dialog>
     {% endif %}
     {% if infra_pages %}
     <details class="menu">

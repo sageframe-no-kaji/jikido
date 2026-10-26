@@ -1,0 +1,5 @@
+{% macro icon(item) -%}
+  {%- if item.icon_file -%}<img class="icon" src="/icons/{{ item.icon }}" alt="">
+  {%- else -%}<span class="icon mdi mdi-{{ item.icon or 'bookmark-outline' }}" aria-hidden="true"></span>
+  {%- endif -%}
+{%- endmacro %}

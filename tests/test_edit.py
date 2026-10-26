@@ -132,3 +132,100 @@ def test_infra_pages(settings: Settings, client: TestClient) -> None:
     html = client.get("/").text
     assert 'aria-label="Infra pages"' in html and 'href="/docs/infra/rack/map.html"' in html
     assert pages(settings.data_dir / "nothing") == []
+
+
+SERVICES = """\
+services:
+  box-notes: {name: notes, host: box, launcher: true, status: active}
+"""
+
+
+@pytest.fixture
+def stocked(editable: Settings) -> Settings:
+    inventory = editable.data_dir / "inventory"
+    inventory.mkdir()
+    (inventory / "services.yaml").write_text(SERVICES)
+    return editable
+
+
+def test_partials_and_new_writes_need_the_session(editable: Settings) -> None:
+    client = TestClient(create_app(editable))
+    for url in ["/partials/picker?col=0&index=0", "/partials/item?key=a", "/partials/settings"]:
+        assert client.get(url).status_code == 401
+    body = {"version": version(editable), "key": "a", "col": 1, "index": 0}
+    assert client.post("/edit/add-item", json=body).status_code == 401
+    header = {"version": version(editable), "name": "X"}
+    assert client.post("/edit/header", json=header).status_code == 401
+    assert (
+        client.post("/edit/messages", json={"messages_version": "", "text": "x"}).status_code == 401
+    )
+    assert (editable.data_dir / "page.yaml").read_text() == PAGE
+
+
+def test_picker_lists_what_the_group_lacks(stocked: Settings) -> None:
+    client = TestClient(create_app(stocked), base_url="https://testserver")
+    client.post("/session", json={"password": PASSWORD})
+    html = client.get("/partials/picker?col=1&index=0").text
+    assert "Add to Play" in html
+    assert 'data-pick="a"' in html and 'data-pick="box-notes"' in html
+    assert '<span class="where">Work</span>' in html
+    assert 'data-pick="a"' not in client.get("/partials/picker?col=0&index=0").text
+    assert client.get("/partials/picker?col=4&index=0").status_code == 404
+
+
+def test_add_item_and_add_link_through_the_routes(stocked: Settings, editor: TestClient) -> None:
+    body = {"version": version(stocked), "key": "box-notes", "col": 1, "index": 0}
+    response = editor.post("/edit/add-item", json=body)
+    assert "X-Jikido-Refused" not in response.headers
+    body = {"version": version(stocked), "title": "Notes", "url": "n.example.net", "col": 1}
+    editor.post("/edit/add-link", json=body)
+    page = (stocked.data_dir / "page.yaml").read_text()
+    assert "items: [box-notes, notes]" in page and "# hand comment" in page
+    refused = editor.post("/edit/add-item", json={"version": "old", "key": "a", "col": 1})
+    assert refused.headers["X-Jikido-Refused"] == "1"
+    assert refused.text.index("changed since") < refused.text.index('class="grid edit"')
+
+
+def test_item_dialog_by_kind(stocked: Settings, editor: TestClient) -> None:
+    bookmark = editor.get("/partials/item?key=a").text
+    assert 'name="url"' in bookmark and "delete link" in bookmark
+    service = editor.get("/partials/item?key=box-notes").text
+    assert 'name="url"' not in service and "on box" in service and 'placeholder="notes"' in service
+    assert "not in the inventory" in editor.get("/partials/item?key=ghost").text
+    page = stocked.data_dir / "page.yaml"
+    page.write_text(PAGE + "services:\n  p: {title: Printer, url: https://p.example.net}\n")
+    assert 'value="https://p.example.net"' in editor.get("/partials/item?key=p").text
+
+
+def test_edit_and_delete_through_the_routes(editable: Settings, editor: TestClient) -> None:
+    body = {"version": version(editable), "key": "a", "title": "Alpha", "url": ""}
+    editor.post("/edit/edit-item", json=body)
+    assert "{title: Alpha," in (editable.data_dir / "page.yaml").read_text()
+    editor.post("/edit/delete-link", json={"version": version(editable), "key": "a"})
+    page = (editable.data_dir / "page.yaml").read_text()
+    assert "items: [b]" in page and "Alpha" not in page
+
+
+def test_settings_dialog_and_saves(editable: Settings, editor: TestClient) -> None:
+    html = editor.get("/partials/settings").text
+    assert 'name="timezone" value="UTC"' in html and "<textarea" in html
+    body = {"version": version(editable), "name": "Tyro", "latitude": 42.4, "units": "imperial"}
+    assert "X-Jikido-Refused" not in editor.post("/edit/header", json=body).headers
+    page = (editable.data_dir / "page.yaml").read_text()
+    assert "name: Tyro" in page and "latitude: 42.4" in page and "# hand comment" in page
+    assert "Good" in editor.get("/partials/header").text and "Tyro" in editor.get("/").text
+
+    sent = html.split('name="messages_version" value="')[1].split('"')[0]
+    saved = editor.post("/edit/messages", json={"messages_version": sent, "text": "Be here.\r\n"})
+    assert "X-Jikido-Refused" not in saved.headers
+    assert (editable.data_dir / "messages.txt").read_text() == "Be here.\n"
+    again = editor.post("/edit/messages", json={"messages_version": sent, "text": "Other"})
+    assert again.headers["X-Jikido-Refused"] == "1"
+    assert (editable.data_dir / "messages.txt").read_text() == "Be here.\n"
+
+
+def test_assets_carry_their_hash(client: TestClient) -> None:
+    html = client.get("/").text
+    assert "/static/page.css?v=" in html and "/static/bar.js?v=" in html
+    url = html.split('href="/static/page.css?v=')[1].split('"')[0]
+    assert len(url) == 12 and client.get("/static/page.css?v=" + url).status_code == 200

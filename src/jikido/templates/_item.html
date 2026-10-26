@@ -1,0 +1,26 @@
+<div class="dialog-head">
+  <h3>{{ item.title if item else key }}</h3>
+  <button type="button" class="tool" data-close title="Close"><span class="mdi mdi-close" aria-hidden="true"></span></button>
+</div>
+{% if kind == "unknown" %}
+<p class="dialog-note">{{ key }} is not in the inventory or the bookmarks. Remove it from the group with ×.</p>
+{% else %}
+<form class="dialog-form" data-form="edit-item" data-key="{{ key }}">
+  <label>Title
+    {% if kind == "inventory" %}
+    <input name="title" value="{{ override }}" placeholder="{{ item.title if not override else '' }}" maxlength="60">
+    {% else %}
+    <input name="title" value="{{ item.title }}" required maxlength="60">
+    {% endif %}
+  </label>
+  {% if kind == "inventory" %}
+  <p class="dialog-note">An inventory service{% if item.host %} on {{ item.host }}{% endif %}. Leave the title empty to show its inventory name.</p>
+  {% else %}
+  <label>URL <input name="url" value="{{ item.url }}" required></label>
+  {% endif %}
+  <div class="row end">
+    {% if kind == "bookmark" %}<button type="button" class="danger" data-delete-link="{{ key }}">delete link</button>{% endif %}
+    <button type="submit">save</button>
+  </div>
+</form>
+{% endif %}

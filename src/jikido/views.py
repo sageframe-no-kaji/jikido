@@ -6,7 +6,7 @@ Jikidō as its search engine.
 """
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Any
@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from jikido import docs, items, messages, pagefile, session
 from jikido.config import Settings
 from jikido.match import resolve
-from jikido.page import Header, PageStore
+from jikido.page import Header, Page, PageStore
 from jikido.weather import Weather
 
 ICON_SUFFIXES = frozenset({".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico"})
@@ -45,18 +45,51 @@ class Edit(BaseModel):
     to_col: int = 0
     to_index: int = 0
     to_pos: int = 0
+    url: str = ""
 
 
-OPERATIONS: dict[str, Callable[[Edit], pagefile.Operation]] = {
-    "move-pane": lambda e: pagefile.move_pane(e.from_col, e.from_index, e.to_col, e.to_index),
-    "move-item": lambda e: pagefile.move_item(
+class HeaderEdit(BaseModel):
+    """The settings dialog's header fields; an empty one falls back to its default."""
+
+    version: str
+    name: str = ""
+    calendar: str = ""
+    timezone: str = ""
+    latitude: float | None = None
+    longitude: float | None = None
+    units: str = ""
+    messages: bool = True
+
+
+class MessagesEdit(BaseModel):
+    messages_version: str
+    text: str
+
+
+# Each operation is built from the edit and the keys already taken by any item.
+OPERATIONS: dict[str, Callable[[Edit, Collection[str]], pagefile.Operation]] = {
+    "move-pane": lambda e, _: pagefile.move_pane(e.from_col, e.from_index, e.to_col, e.to_index),
+    "move-item": lambda e, _: pagefile.move_item(
         e.key, e.from_col, e.from_index, e.from_pos, e.to_col, e.to_index, e.to_pos
     ),
-    "remove-item": lambda e: pagefile.remove_item(e.key, e.col, e.index, e.pos),
-    "add-group": lambda e: pagefile.add_group(e.col, e.title),
-    "rename-group": lambda e: pagefile.rename_group(e.col, e.index, e.title),
-    "remove-group": lambda e: pagefile.remove_group(e.col, e.index),
+    "remove-item": lambda e, _: pagefile.remove_item(e.key, e.col, e.index, e.pos),
+    "add-group": lambda e, _: pagefile.add_group(e.col, e.title),
+    "rename-group": lambda e, _: pagefile.rename_group(e.col, e.index, e.title),
+    "remove-group": lambda e, _: pagefile.remove_group(e.col, e.index),
+    "add-item": lambda e, _: pagefile.add_item(e.key, e.col, e.index),
+    "add-link": lambda e, taken: pagefile.add_link(e.title, e.url, e.col, e.index, taken),
+    "edit-item": lambda e, _: pagefile.edit_item(e.key, e.title, e.url),
+    "delete-link": lambda e, _: pagefile.delete_link(e.key),
 }
+
+
+def kind(page: Page, key: str, known: Collection[str]) -> str:
+    """Where an item's title and URL live: a bookmark, a page service, the inventory, or nowhere."""
+    if key in page.bookmarks:
+        return "bookmark"
+    if key in page.services:
+        return "service"
+    return "inventory" if key in known else "unknown"
 
 
 def greeting(hour: int) -> str:
@@ -115,7 +148,25 @@ def make_router(
     def render_grid(request: Request, editing: bool, extra: list[str] | None = None) -> Response:
         built, notices = catalog()
         context = grid_context(built, (extra or []) + notices, editing)
-        return templates.TemplateResponse(request, "_grid.html", context)
+        response = templates.TemplateResponse(request, "_grid.html", context)
+        if extra:
+            response.headers["X-Jikido-Refused"] = "1"
+        return response
+
+    def need_session(request: Request) -> None:
+        if not session.signed_in(settings, request):
+            raise HTTPException(401, "sign in to edit")
+
+    def write(request: Request, attempt: Callable[[], None]) -> Response:
+        """Run one write; a refusal comes back as the grid redrawn with a notice."""
+        need_session(request)
+        try:
+            attempt()
+        except pagefile.StaleError:
+            return render_grid(request, True, ["the file changed since the page read it; reloaded"])
+        except pagefile.EditError as exc:
+            return render_grid(request, True, [str(exc)])
+        return render_grid(request, True)
 
     @router.get("/", response_class=HTMLResponse)
     def page(request: Request, q: str | None = None) -> Response:
@@ -161,22 +212,79 @@ def make_router(
         session.sign_out(response)
         return response
 
+    @router.get("/partials/picker", response_class=HTMLResponse)
+    def picker(request: Request, col: int, index: int) -> Response:
+        need_session(request)
+        built, _ = catalog()
+        try:
+            group = built.columns[col][index]
+        except IndexError as exc:
+            raise HTTPException(404) from exc
+        holders: dict[str, list[str]] = {}
+        for column in built.columns:
+            for view in column:
+                for item in view.items:
+                    holders.setdefault(item.key, []).append(view.title)
+        here = {item.key for item in group.items}
+        entries = [
+            (item, holders.get(item.key, []))
+            for item in sorted(built.items.values(), key=lambda i: (i.title.lower(), i.key))
+            if item.key not in here
+        ]
+        context = {"group": group, "col": col, "index": index, "entries": entries}
+        return templates.TemplateResponse(request, "_picker.html", context)
+
+    @router.get("/partials/item", response_class=HTMLResponse)
+    def item(request: Request, key: str) -> Response:
+        need_session(request)
+        built, _ = catalog()
+        current, _ = store.load()
+        found = built.items.get(key)
+        context = {
+            "key": key,
+            "item": found,
+            "kind": kind(current, key, built.items),
+            "override": current.titles.get(key, ""),
+        }
+        return templates.TemplateResponse(request, "_item.html", context)
+
+    @router.get("/partials/settings", response_class=HTMLResponse)
+    def settings_dialog(request: Request) -> Response:
+        need_session(request)
+        current, _ = store.load()
+        text = messages.text(settings.data_dir)
+        context = {
+            "header": current.header,
+            "messages_text": text,
+            "messages_version": pagefile.version(text),
+        }
+        return templates.TemplateResponse(request, "_settings.html", context)
+
+    @router.post("/edit/header", response_class=HTMLResponse)
+    def edit_header(body: HeaderEdit, request: Request) -> Response:
+        fields = body.model_dump(exclude={"version"})
+        return write(
+            request, lambda: pagefile.apply(page_path, body.version, pagefile.set_header(fields))
+        )
+
+    @router.post("/edit/messages", response_class=HTMLResponse)
+    def edit_messages(body: MessagesEdit, request: Request) -> Response:
+        return write(
+            request, lambda: messages.write(settings.data_dir, body.messages_version, body.text)
+        )
+
     @router.post("/edit/{operation}", response_class=HTMLResponse)
     def edit(operation: str, body: Edit, request: Request) -> Response:
-        if not session.signed_in(settings, request):
-            raise HTTPException(401, "sign in to edit")
+        need_session(request)
         make = OPERATIONS.get(operation)
         if make is None:
             raise HTTPException(404)
-        try:
-            pagefile.apply(page_path, body.version, make(body))
-        except pagefile.StaleError:
-            return render_grid(
-                request, True, ["page.yaml changed since the page read it; reloaded"]
-            )
-        except pagefile.EditError as exc:
-            return render_grid(request, True, [str(exc)])
-        return render_grid(request, True)
+
+        def attempt() -> None:
+            taken = catalog()[0].items if operation == "add-link" else ()
+            pagefile.apply(page_path, body.version, make(body, taken))
+
+        return write(request, attempt)
 
     @router.get("/icons/{name}")
     def icon(name: str) -> FileResponse:

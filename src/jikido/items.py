@@ -106,10 +106,12 @@ def build(page: Page, services: dict[str, Service]) -> Catalog:
     for column in page.columns:
         views: list[GroupView] = []
         for group in column:
-            known = [items[key] for key in group.items if key in items]
+            held: list[Item] = []
             for key in group.items:
                 if key not in items:
+                    # Shown as its key, so every later item keeps its position for edit mode.
                     notices.append(f"page.yaml: group {group.group!r} names unknown item {key!r}")
-            views.append(GroupView(title=group.group, items=known))
+                held.append(items.get(key) or Item(key=key, title=key, url=None, host=None))
+            views.append(GroupView(title=group.group, items=held))
         columns.append(views)
     return Catalog(items=items, columns=columns, notices=notices)

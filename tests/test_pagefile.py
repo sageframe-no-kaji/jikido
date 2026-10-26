@@ -156,3 +156,96 @@ def test_column_entry_that_is_not_a_group_is_stale(tmp_path: Path) -> None:
     path.write_text("columns:\n- [just, text]\n")
     with pytest.raises(pagefile.StaleError):
         run(path, pagefile.rename_group(0, 0, "X"))
+
+
+def test_add_item_appends_once(path: Path) -> None:
+    text = run(path, pagefile.add_item("e", 0, 1))
+    assert layout(text)[0][1] == ("Play", ["d", "e"])
+    assert "# written by hand: keep me" in text and "# a section comment" in text
+    with pytest.raises(pagefile.EditError, match="already in this group"):
+        run(path, pagefile.add_item("e", 0, 1))
+    with pytest.raises(pagefile.StaleError):
+        run(path, pagefile.add_item("e", 5, 0))
+
+
+def test_add_link_makes_a_bookmark_with_a_free_key(path: Path) -> None:
+    text = run(path, pagefile.add_link("  A ", "a2.example.net", 1, 0, taken={"x"}))
+    assert layout(text)[1][0] == ("Elsewhere", ["e", "a-2"])
+    assert parse(text).bookmarks["a-2"].url == "https://a2.example.net"
+    assert "a-2: {title: A, url: a2.example.net}" in text
+    assert pagefile.slug("Anna's Archive!", set()) == "anna-s-archive"
+    assert pagefile.slug("!!!", {"link"}) == "link-2"
+    with pytest.raises(pagefile.EditError, match="needs a URL"):
+        pagefile.add_link("B", " ", 0, 0, taken=())
+    with pytest.raises(pagefile.EditError, match="invalid"):
+        run(path, pagefile.add_link("Bad", "javascript:alert(1)", 0, 0, taken=()))
+
+
+def test_add_link_into_a_page_with_no_bookmarks(tmp_path: Path) -> None:
+    target = tmp_path / "page.yaml"
+    target.write_text("columns:\n- - group: G\n")
+    text = run(target, pagefile.add_link("Ebay", "https://www.ebay.com", 0, 0, taken=()))
+    assert parse(text).bookmarks["ebay"].title == "Ebay"
+    assert layout(text) == [[("G", ["ebay"])]]
+
+
+def test_edit_item_writes_where_the_title_lives(path: Path) -> None:
+    text = run(path, pagefile.edit_item("a", "Alpha", "alpha.example.net"))
+    assert parse(text).bookmarks["a"].title == "Alpha"
+    assert parse(text).bookmarks["a"].url == "https://alpha.example.net"
+    text = run(path, pagefile.edit_item("svc", "  My  Service ", ""))
+    assert parse(text).titles == {"svc": "My Service"}
+    text = run(path, pagefile.edit_item("svc", "", ""))
+    assert parse(text).titles == {}
+    with pytest.raises(pagefile.EditError):
+        run(path, pagefile.edit_item("a", "", ""))  # a bookmark keeps a title
+    with pytest.raises(pagefile.EditError, match="at most"):
+        pagefile.edit_item("a", "x" * 61, "")
+
+
+def test_edit_item_on_a_page_service_drops_its_title_override(tmp_path: Path) -> None:
+    target = tmp_path / "page.yaml"
+    target.write_text("services:\n  p: {title: P, url: https://p.example.net}\ntitles:\n  p: Old\n")
+    text = run(target, pagefile.edit_item("p", "Printer", ""))
+    assert parse(text).services["p"].title == "Printer" and parse(text).titles == {}
+    assert parse(text).services["p"].url == "https://p.example.net"
+
+
+def test_delete_link_everywhere(path: Path) -> None:
+    run(path, pagefile.add_item("a", 1, 0))
+    run(path, pagefile.edit_item("a", "Alpha", ""))
+    text = run(path, pagefile.delete_link("a"))
+    assert "bookmarks" not in text  # the last bookmark gone, the section goes with it
+    assert layout(text) == [[("Work", ["b", "c"]), ("Play", ["d"])], [("Elsewhere", ["e"])]]
+    with pytest.raises(pagefile.StaleError):
+        run(path, pagefile.delete_link("a"))
+
+
+def test_delete_link_clears_its_title_and_icon(tmp_path: Path) -> None:
+    target = tmp_path / "page.yaml"
+    target.write_text(
+        "bookmarks:\n  a: {title: A, url: https://a.example.net}\n"
+        "titles: {a: AA}\nicons: {a: star}\n"
+    )
+    text = run(target, pagefile.delete_link("a"))
+    assert parse(text).titles == {} and parse(text).icons == {}
+
+
+def test_set_header_keeps_comments_and_clears_empty_fields(path: Path) -> None:
+    fields = {"name": "Tyro", "timezone": "Europe/London", "latitude": 51.5, "calendar": ""}
+    text = run(path, pagefile.set_header(fields))
+    header = parse(text).header
+    assert header.name == "Tyro" and header.timezone == "Europe/London"
+    assert header.latitude == 51.5 and header.calendar is None
+    assert "# the greeting" in text
+    text = run(path, pagefile.set_header({"name": None}))
+    assert parse(text).header.name is None
+    with pytest.raises(pagefile.EditError, match="time zone"):
+        run(path, pagefile.set_header({"timezone": "Mars/Olympus"}))
+
+
+def test_a_section_that_is_not_a_mapping_is_refused(tmp_path: Path) -> None:
+    target = tmp_path / "page.yaml"
+    target.write_text("columns:\n- - group: G\nbookmarks: [x]\n")
+    with pytest.raises(pagefile.EditError, match="bookmarks is not a mapping"):
+        run(target, pagefile.add_link("X", "x.example.net", 0, 0, taken=()))

@@ -162,3 +162,48 @@ img.icon { object-fit: contain; padding: 0.15rem; }
   background: transparent; border: 1px dashed var(--rule); border-radius: 4px; cursor: pointer;
 }
 .sortable-ghost { opacity: 0.35; }
+.notice:first-child { margin: 0 0 1rem; }
+
+/* Edit mode's dialog: the plus list, an item, the settings */
+.editor-dialog {
+  width: min(30rem, calc(100vw - 2rem)); max-height: calc(100vh - 4rem); padding: 1rem 1.1rem;
+  color: var(--ink); background: var(--lift); border: 1px solid var(--rule); border-radius: 6px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.15); font-size: 0.95rem;
+}
+.editor-dialog::backdrop { background: rgb(0 0 0 / 0.2); }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6rem; }
+.dialog-head h3 { margin: 0; font-size: 1.1rem; }
+.dialog-note { margin: 0.4rem 0; color: var(--accent); font-size: 0.85rem; }
+.dialog-label { margin: 0.8rem 0 0.4rem; font-weight: 700; font-size: 0.8rem; text-transform: uppercase; color: var(--accent); }
+.editor-dialog input, .editor-dialog select, .editor-dialog textarea {
+  width: 100%; padding: 0.35rem 0.5rem; font: inherit; color: var(--ink);
+  background: var(--lift); border: 1px solid var(--rule); border-radius: 4px;
+}
+.editor-dialog textarea { font-family: ui-monospace, monospace; font-size: 0.8rem; line-height: 1.4; resize: vertical; }
+.editor-dialog label { display: block; margin-bottom: 0.6rem; font-weight: 500; font-size: 0.85rem; }
+.editor-dialog label input, .editor-dialog label select, .editor-dialog label textarea { margin-top: 0.2rem; font-weight: 400; }
+.editor-dialog label.check { display: flex; align-items: center; gap: 0.5rem; }
+.editor-dialog label.check input { width: auto; margin: 0; }
+.editor-dialog .hint { display: block; font-weight: 400; color: var(--accent); font-size: 0.8rem; }
+.editor-dialog .row { display: flex; gap: 0.5rem; align-items: flex-end; }
+.editor-dialog .row > * { flex: 1; min-width: 0; }
+.editor-dialog .row.end { justify-content: flex-end; }
+.editor-dialog .row.end > * { flex: none; }
+.editor-dialog button[type=submit], .editor-dialog .danger {
+  flex: none; padding: 0.35rem 0.8rem; font: inherit; font-weight: 500; border-radius: 4px; cursor: pointer;
+}
+.editor-dialog button[type=submit] { color: var(--lift); background: var(--ink); border: 1px solid var(--ink); }
+.editor-dialog .danger { margin-right: auto; color: #b42318; background: transparent; border: 1px solid var(--rule); }
+.picker { max-height: 50vh; margin: 0.5rem 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.picker button {
+  display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.25rem 0.3rem;
+  font: inherit; text-align: left; color: var(--ink); background: transparent; border: 0; border-radius: 4px; cursor: pointer;
+}
+.picker button:hover, .picker button:focus-visible { background: var(--ground); }
+.picker .icon { width: 1.4rem; height: 1.4rem; font-size: 1.4rem; line-height: 1.4rem; }
+.picker .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker .where { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); font-size: 0.8rem; }
+.grid.edit .pane h2 { display: flex; align-items: center; gap: 0.1rem; white-space: nowrap; }
+.grid.edit .pane h2 .group-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-right: 0.2rem; }
+.grid.edit .pane h2 .tool { font-size: 0.9rem; }
+.editor-dialog code { font-family: ui-monospace, monospace; }

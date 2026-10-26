@@ -2,8 +2,10 @@
 
 import asyncio
 import contextlib
+import hashlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import cache
 from pathlib import Path
 
 import httpx
@@ -17,6 +19,13 @@ from jikido.page import PageStore
 from jikido.weather import Weather
 
 PACKAGE_DIR = Path(__file__).parent
+
+
+@cache
+def asset(path: str) -> str:
+    """A static file's URL with its content hash, so a changed file gets a new address."""
+    digest = hashlib.sha256((PACKAGE_DIR / "static" / path).read_bytes()).hexdigest()[:12]
+    return f"/static/{path}?v={digest}"
 
 
 def create_app(
@@ -41,6 +50,7 @@ def create_app(
     )
     app.state.weather = weather
     templates = Jinja2Templates(directory=PACKAGE_DIR / "templates")
+    templates.env.globals["asset"] = asset
 
     @app.get("/health")
     def health() -> dict[str, str]:

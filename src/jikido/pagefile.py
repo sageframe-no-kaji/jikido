@@ -7,7 +7,8 @@ is checked against the schema before it replaces the file, whole, with the file'
 
 import hashlib
 import io
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 
 from ruamel.yaml import YAML
@@ -67,6 +68,7 @@ def apply(path: Path, sent: str, operation: Callable[[CommentedMap], None]) -> N
     if not isinstance(doc, CommentedMap):
         raise EditError("page.yaml is not a mapping; fix it by hand")
     operation(doc)
+    prune(doc)
     out = io.StringIO()
     yaml().dump(doc, out)
     try:
@@ -75,6 +77,14 @@ def apply(path: Path, sent: str, operation: Callable[[CommentedMap], None]) -> N
         raise EditError(f"the edit would make page.yaml invalid: {exc}") from exc
     write_atomic(path, out.getvalue().encode())
     path.chmod(mode)
+
+
+def prune(doc: CommentedMap) -> None:
+    """Drop an item section left empty: ruamel writes an empty mapping under a comment as
+    YAML it cannot read back."""
+    for name in ("bookmarks", "services", "titles", "icons"):
+        if isinstance(doc.get(name), CommentedMap) and not doc[name]:
+            del doc[name]
 
 
 def columns(doc: CommentedMap) -> CommentedSeq:
@@ -176,5 +186,114 @@ def remove_group(col: int, index: int) -> Operation:
     def operation(doc: CommentedMap) -> None:
         pane(doc, col, index)
         columns(doc)[col].pop(index)
+
+    return operation
+
+
+def mapping(doc: CommentedMap, name: str) -> CommentedMap:
+    """A top-level mapping (`bookmarks`, `titles`, `header`…), made if it is missing."""
+    if doc.get(name) is None:
+        doc[name] = CommentedMap()
+    found = doc[name]
+    if not isinstance(found, CommentedMap):
+        raise EditError(f"{name} is not a mapping")
+    return found
+
+
+def slug(text: str, taken: Collection[str]) -> str:
+    """A key for a new link: the title in lower case, words joined by `-`, unique."""
+    base = "-".join(re.findall(r"[a-z0-9]+", text.lower())) or "link"
+    key, n = base, 1
+    while key in taken:
+        n += 1
+        key = f"{base}-{n}"
+    return key
+
+
+def add_item(key: str, col: int, index: int) -> Operation:
+    def operation(doc: CommentedMap) -> None:
+        target = items(pane(doc, col, index))
+        if key in target:
+            raise EditError(f"{key!r} is already in this group")
+        target.append(key)
+
+    return operation
+
+
+def add_link(name: str, url: str, col: int, index: int, taken: Collection[str]) -> Operation:
+    clean = title(name)
+    if not url.strip():
+        raise EditError("a link needs a URL")
+
+    def operation(doc: CommentedMap) -> None:
+        target = items(pane(doc, col, index))
+        bookmarks = mapping(doc, "bookmarks")
+        key = slug(clean, set(taken) | set(bookmarks) | set(mapping(doc, "services")))
+        entry = CommentedMap([("title", clean), ("url", url.strip())])
+        entry.fa.set_flow_style()
+        bookmarks[key] = entry
+        target.append(key)
+
+    return operation
+
+
+def edit_item(key: str, name: str, url: str) -> Operation:
+    """Change an item's title where it comes from; a bookmark's or page service's URL too."""
+    clean = " ".join(name.split())
+    if len(clean) > MAX_TITLE:
+        raise EditError(f"a title is at most {MAX_TITLE} characters")
+
+    def operation(doc: CommentedMap) -> None:
+        for kind in ("bookmarks", "services"):
+            entries = doc.get(kind)
+            if isinstance(entries, CommentedMap) and key in entries:
+                entry = entries[key]
+                entry["title"] = title(clean)
+                if url.strip():
+                    entry["url"] = url.strip()
+                titles = doc.get("titles")
+                if isinstance(titles, CommentedMap):
+                    titles.pop(key, None)
+                return
+        titles = mapping(doc, "titles")
+        if clean:
+            titles[key] = clean
+        else:
+            titles.pop(key, None)
+
+    return operation
+
+
+def delete_link(key: str) -> Operation:
+    """A bookmark gone entirely: its entry, its title and icon, and every group's mention."""
+
+    def operation(doc: CommentedMap) -> None:
+        bookmarks = doc.get("bookmarks")
+        if not isinstance(bookmarks, CommentedMap) or key not in bookmarks:
+            raise StaleError
+        del bookmarks[key]
+        for name in ("titles", "icons"):
+            found = doc.get(name)
+            if isinstance(found, CommentedMap):
+                found.pop(key, None)
+        for column in columns(doc):
+            for group in column:
+                held = items(group)
+                while key in held:
+                    held.remove(key)
+
+    return operation
+
+
+def set_header(fields: Mapping[str, object]) -> Operation:
+    """Write the header's fields; an empty one is removed, so its default applies."""
+
+    def operation(doc: CommentedMap) -> None:
+        header = mapping(doc, "header")
+        for name, value in fields.items():
+            if value is None or value == "":
+                header.pop(name, None)
+            else:
+                header[name] = value
 
     return operation

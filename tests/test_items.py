@@ -69,7 +69,9 @@ titles:
     }
     catalog = build(page, services)
     work, home = catalog.columns[0][0], catalog.columns[1][0]
-    assert [i.title for i in work.items] == ["Paperless", "Amazon Vine", "mqtt"]
+    # An unknown key keeps its place, as plain text, so positions match page.yaml
+    assert [i.title for i in work.items] == ["Paperless", "Amazon Vine", "mqtt", "ghost"]
+    assert work.items[3].url is None
     assert work.items[0].url == "https://paperless.example.net"
     assert work.items[0].host == "box"
     assert work.items[1].host == "www.example.com"

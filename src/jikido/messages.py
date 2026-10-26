@@ -1,15 +1,19 @@
 """The daily message: one entry from `messages.txt`, the same all day.
 
 Entries are separated by a line of `---`. A last line beginning `— ` is the attribution.
-The dataset's copy replaces the shipped default.
+The dataset's copy replaces the shipped default; edit mode writes that copy.
 """
 
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+from jikido import pagefile
+from jikido.storage import write_atomic
+
 DEFAULTS_DIR = Path(__file__).resolve().parents[2] / "defaults"
 ATTRIBUTION = "— "
+MAX_BYTES = 200 * 1024
 
 
 @dataclass(frozen=True)
@@ -59,3 +63,24 @@ def today(data_dir: Path, day: date) -> Message | None:
     if not messages:
         return None
     return messages[day.toordinal() % len(messages)]
+
+
+def text(data_dir: Path) -> str:
+    """The messages file as it is now: the dataset's, else the default set."""
+    try:
+        return source(data_dir).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def write(data_dir: Path, sent: str, new: str) -> None:
+    """Save the dataset's messages.txt if the text is still the version the page read."""
+    if pagefile.version(text(data_dir)) != sent:
+        raise pagefile.StaleError
+    if len(new.encode()) > MAX_BYTES:
+        raise pagefile.EditError(f"messages.txt is at most {MAX_BYTES // 1024} KB")
+    path = data_dir / "messages.txt"
+    mode = path.stat().st_mode & 0o777 if path.is_file() else 0o644
+    body = "\n".join(line.rstrip() for line in new.replace("\r\n", "\n").splitlines())
+    write_atomic(path, (body.strip("\n") + "\n").encode())
+    path.chmod(mode)

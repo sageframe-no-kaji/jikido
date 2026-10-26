@@ -1,8 +1,5 @@
-{% macro icon(item) -%}
-  {%- if item.icon_file -%}<img class="icon" src="/icons/{{ item.icon }}" alt="">
-  {%- else -%}<span class="icon mdi mdi-{{ item.icon or 'bookmark-outline' }}" aria-hidden="true"></span>
-  {%- endif -%}
-{%- endmacro %}
+{% from "_icon.html" import icon %}
+{% if editing %}{% for notice in notices %}<p class="notice">{{ notice }}</p>{% endfor %}{% endif %}
 <div class="grid{% if editing %} edit{% endif %}" style="--columns: {{ columns|length or 1 }}"
      data-version="{{ version }}">
   {% for column in columns %}
@@ -13,6 +10,9 @@
       <h2>
         <span class="group-title">{{ group.title }}</span>
         {% if editing %}
+        <button type="button" class="tool" data-edit="add-item" data-col="{{ col }}"
+                data-index="{{ loop.index0 }}" title="Add to this group">
+          <span class="mdi mdi-plus" aria-hidden="true"></span></button>
         <button type="button" class="tool" data-edit="rename-group" data-col="{{ col }}"
                 data-index="{{ loop.index0 }}" data-title="{{ group.title }}" title="Rename">
           <span class="mdi mdi-pencil-outline" aria-hidden="true"></span></button>
@@ -30,6 +30,8 @@
             {{ icon(item) }}<span class="title">{{ item.title }}</span>
           {%- if item.url %}</a>{% else %}</span>{% endif %}
           {% if editing %}
+          <button type="button" class="tool" data-edit="edit-item" data-key="{{ item.key }}"
+                  title="Edit"><span class="mdi mdi-pencil-outline" aria-hidden="true"></span></button>
           <button type="button" class="tool" data-edit="remove-item" data-key="{{ item.key }}"
                   data-col="{{ col }}" data-index="{{ group_index }}" data-pos="{{ loop.index0 }}"
                   title="Remove from group"><span class="mdi mdi-close" aria-hidden="true"></span></button>
@@ -45,5 +47,5 @@
   </div>
   {% endfor %}
 </div>
-{% for notice in notices %}<p class="notice">{{ notice }}</p>{% endfor %}
+{% if not editing %}{% for notice in notices %}<p class="notice">{{ notice }}</p>{% endfor %}{% endif %}
 <script type="application/json" id="jikido-items">{{ bar_items|tojson }}</script>

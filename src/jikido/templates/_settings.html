@@ -1,0 +1,25 @@
+<div class="dialog-head">
+  <h3>Settings</h3>
+  <button type="button" class="tool" data-close title="Close"><span class="mdi mdi-close" aria-hidden="true"></span></button>
+</div>
+<form class="dialog-form settings" data-form="settings">
+  <label>Name <input name="name" value="{{ header.name or '' }}" placeholder="the greeting's name"></label>
+  <label>Calendar <input name="calendar" value="{{ header.calendar or '' }}" placeholder="where the date links"></label>
+  <label>Time zone <input name="timezone" value="{{ header.timezone }}" placeholder="America/New_York"></label>
+  <div class="row">
+    <label>Latitude <input name="latitude" type="number" step="any" value="{{ header.latitude if header.latitude is not none else '' }}"></label>
+    <label>Longitude <input name="longitude" type="number" step="any" value="{{ header.longitude if header.longitude is not none else '' }}"></label>
+    <label>Units
+      <select name="units">
+        <option value="metric"{% if header.units == "metric" %} selected{% endif %}>metric</option>
+        <option value="imperial"{% if header.units == "imperial" %} selected{% endif %}>imperial</option>
+      </select>
+    </label>
+  </div>
+  <label class="check"><input name="messages" type="checkbox"{% if header.messages %} checked{% endif %}> Show the daily message</label>
+  <label>Messages <span class="hint">one entry each, separated by a line of <code>---</code>; a last line starting <code>— </code> is the attribution</span>
+    <textarea name="text" rows="12" spellcheck="false">{{ messages_text }}</textarea>
+  </label>
+  <input type="hidden" name="messages_version" value="{{ messages_version }}">
+  <div class="row end"><button type="submit">save</button></div>
+</form>

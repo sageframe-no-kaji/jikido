@@ -1,5 +1,6 @@
-// Edit mode: sign in once, then drag panes and items, and add, rename or remove groups.
-// Every change is one small write to page.yaml; the server answers with the grid redrawn.
+// Edit mode: sign in once, then drag panes and items; add, rename or remove groups; add items
+// and links with a group's plus; edit an item; change the header and the messages.
+// Every change is one small write; the server answers with the grid redrawn.
 
 function editMode() {
   return {
@@ -42,6 +43,9 @@ function editMode() {
       document.body.classList.add("editing");
       loadGrid(true);
     },
+    openDialog(url) {
+      openDialog(url);
+    },
     stop() {
       this.editing = false;
       document.body.classList.remove("editing");
@@ -62,6 +66,7 @@ function swapGrid(html) {
   if (document.body.classList.contains("editing")) attachSortables(grid);
 }
 
+// One write; true when it landed, false when it was refused (the grid then shows why).
 async function send(operation, body) {
   const grid = document.querySelector("#grid .grid");
   body.version = grid ? grid.dataset.version : "";
@@ -70,8 +75,71 @@ async function send(operation, body) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (response.status === 401) return window.location.reload();
+  if (response.status === 401) {
+    window.location.reload();
+    return false;
+  }
   swapGrid(await response.text());
+  return response.ok && !response.headers.get("X-Jikido-Refused");
+}
+
+// The plus list, the item editor and the settings come from the server as HTML.
+async function openDialog(url) {
+  const dialog = document.getElementById("editor-dialog");
+  const response = await fetch(url);
+  if (response.status === 401) return window.location.reload();
+  if (!response.ok) return;
+  dialog.innerHTML = await response.text();
+  if (!dialog.open) dialog.showModal();
+  const first = dialog.querySelector(".picker-filter, input:not([type=hidden]), textarea");
+  if (first) first.focus();
+}
+
+function closeDialog() {
+  const dialog = document.getElementById("editor-dialog");
+  if (dialog && dialog.open) dialog.close();
+}
+
+function filterPicker(input) {
+  const needle = input.value.trim().toLowerCase();
+  for (const row of input.closest("dialog").querySelectorAll(".picker li")) {
+    row.hidden = needle !== "" && !row.dataset.match.includes(needle);
+  }
+}
+
+function number(text) {
+  return text.trim() === "" ? null : Number(text);
+}
+
+async function submitForm(form) {
+  const data = form.dataset;
+  const field = (name) => (form.elements[name] ? form.elements[name].value : "");
+  if (data.form === "add-link") {
+    const at = { col: Number(data.col), index: Number(data.index) };
+    if (await send("add-link", { ...at, title: field("title"), url: field("url") })) closeDialog();
+  } else if (data.form === "edit-item") {
+    if (await send("edit-item", { key: data.key, title: field("title"), url: field("url") })) {
+      closeDialog();
+    }
+  } else if (data.form === "settings") {
+    const header = {
+      name: field("name"),
+      calendar: field("calendar"),
+      timezone: field("timezone"),
+      latitude: number(field("latitude")),
+      longitude: number(field("longitude")),
+      units: field("units"),
+      messages: form.elements.messages.checked,
+    };
+    if (!(await send("header", header))) return;
+    const text = field("text");
+    if (text !== form.elements.text.defaultValue) {
+      const body = { messages_version: field("messages_version"), text };
+      if (!(await send("messages", body))) return;
+    }
+    window.htmx.ajax("GET", "/partials/header", "#header");
+    closeDialog();
+  }
 }
 
 function attachSortables(root) {
@@ -136,7 +204,49 @@ document.addEventListener("click", (event) => {
     }
   } else if (data.edit === "remove-item") {
     send("remove-item", { ...at, pos: Number(data.pos), key: data.key });
+  } else if (data.edit === "add-item") {
+    openDialog(`/partials/picker?col=${at.col}&index=${at.index}`);
+  } else if (data.edit === "edit-item") {
+    openDialog(`/partials/item?key=${encodeURIComponent(data.key)}`);
   }
+});
+
+document.addEventListener("click", async (event) => {
+  if (!event.target.closest("#editor-dialog")) return;
+  const pick = event.target.closest("[data-pick]");
+  const remove = event.target.closest("[data-delete-link]");
+  if (event.target.closest("[data-close]")) {
+    closeDialog();
+  } else if (pick) {
+    const at = { col: Number(pick.dataset.col), index: Number(pick.dataset.index) };
+    if (await send("add-item", { ...at, key: pick.dataset.pick })) closeDialog();
+  } else if (remove) {
+    const key = remove.dataset.deleteLink;
+    if (window.confirm("Delete this link from every group and from the bookmarks?")) {
+      if (await send("delete-link", { key })) closeDialog();
+    }
+  }
+});
+
+document.addEventListener("input", (event) => {
+  if (event.target.matches(".picker-filter")) filterPicker(event.target);
+});
+
+document.addEventListener("keydown", (event) => {
+  // Enter in the plus list's filter adds the first entry still showing.
+  if (event.key !== "Enter" || !event.target.matches(".picker-filter")) return;
+  event.preventDefault();
+  const first = [...event.target.closest("dialog").querySelectorAll(".picker li")].find(
+    (row) => !row.hidden,
+  );
+  if (first) first.querySelector("[data-pick]").click();
+});
+
+document.addEventListener("submit", (event) => {
+  const form = event.target.closest("#editor-dialog form[data-form]");
+  if (!form) return;
+  event.preventDefault();
+  submitForm(form);
 });
 
 document.addEventListener("alpine:init", () => window.Alpine.data("editMode", editMode));
