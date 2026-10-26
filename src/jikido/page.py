@@ -10,7 +10,15 @@ from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 ICON = re.compile(r"^[A-Za-z0-9][\w.-]*$")
@@ -111,10 +119,37 @@ class Group(Strict):
     items: list[str] = []
 
 
+Widget = Literal["act-now"]
+
+
+class Widgets(Strict):
+    """What sits in the columns beside the grid, top to bottom. Act-now cannot be hidden: when
+    neither side names it, it heads the left."""
+
+    left: list[Widget] = []
+    right: list[Widget] = []
+
+    @model_validator(mode="after")
+    def once_each(self) -> "Widgets":
+        placed = self.left + self.right
+        twice = sorted({widget for widget in placed if placed.count(widget) > 1})
+        if twice:
+            raise ValueError(f"placed more than once: {', '.join(twice)}")
+        return self
+
+    @property
+    def sides(self) -> dict[str, list[str]]:
+        left: list[str] = list(self.left)
+        if "act-now" not in self.left + self.right:
+            left.insert(0, "act-now")
+        return {"left": left, "right": list(self.right)}
+
+
 class Page(Strict):
     header: Header = Field(default_factory=Header)
     links: Links = Field(default_factory=Links)
     columns: list[list[Group]] = []
+    widgets: Widgets = Field(default_factory=Widgets)
     bookmarks: dict[str, Bookmark] = {}
     services: dict[str, PageService] = {}
     titles: dict[str, str] = {}

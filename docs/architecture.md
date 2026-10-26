@@ -56,8 +56,9 @@ a browser's address bar use Jikidō as its search engine.
 - **Header.** Logo, greeting by time of day, date (links to a calendar you set), weather from
   Open-Meteo fetched by the server, and an optional daily message. The header is the same every
   day; the quiet rule applies to status, not to it.
-- **Act-now pane.** Fixed above the grid. Cannot be moved, hidden or dismissed. Lists every red
-  subject with what is wrong, since when and what to do. Absent when empty.
+- **Act-now pane.** A box in a widget column beside the grid, the left by default. Cannot be
+  hidden or dismissed. Lists every red subject with what is wrong, since when and what to do.
+  Absent when empty.
 - **The grid.** Jikidō sets the columns, spacing and type. You choose which panes go where and in
   what order. Panes snap into columns; there is no free placement.
 - **Pane types.**

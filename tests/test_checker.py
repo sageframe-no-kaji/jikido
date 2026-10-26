@@ -47,6 +47,7 @@ HOSTS = {
         "away": {"network": {"ip_tailscale": "198.51.100.20"}},
         "off": {"network": {"ip_lan": "192.0.2.30"}, "status": "stopped"},
         "blank": {"network": {}},
+        "lid": {"network": {"ip_lan": "192.0.2.40"}, "check": False},
     }.items()
 }
 

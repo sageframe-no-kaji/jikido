@@ -33,6 +33,10 @@ columns:                        # the grid: a list of columns, each a list of pa
 - - group: Elsewhere
     items: [printer]
 
+widgets:                        # the columns beside the grid, top to bottom
+  left: [act-now]               # the default
+  right: []
+
 bookmarks:                      # anything that is not a service
   vine: {title: Amazon Vine, url: https://www.example.com/vine}
 
@@ -83,17 +87,31 @@ Jikidō checks every 15 seconds, all at once, the way you reach each thing:
   or a redirect included. A 5xx, a refused connection, a certificate error or no answer in
   4 seconds is down.
 - every host in the inventory's `hosts.yaml` whose `status` is unset or `active`, pinged at its
-  `ip_lan` and `ip_tailscale`. Any address answering is up.
+  `ip_lan` and `ip_tailscale`. Any address answering is up. A host with `check: false`, such as
+  a laptop that sleeps, is not pinged.
 
 A failure is tried again 5 seconds later; only a second failure counts. Every watched item
 carries a small grey dot. When it is down the dot and the name turn red, in place, and the
-*act-now* pane above the grid says what is wrong, since when, and where to look: the item's
+*act-now* box says what is wrong, since when, and where to look: the item's
 `notes:` entry if it has one (set it in edit mode with the item's pencil), else its host and
 container. When a host is down, everything on it turns red and act-now shows one line for the
 host. An item nothing watches, such as a bookmark, has no dot. Nothing is ever green.
 
 The page cannot report the machine it runs on or the proxy in front of it: if either is down,
 the page does not load.
+
+## Widgets
+
+A column either side of the grid holds widgets, boxes that are not links. `widgets:` names
+which go left and which go right, top to bottom; the grid in the centre keeps its width. A window
+too narrow for three columns puts the left's widgets above the page and the right's below it.
+
+| Widget | Shows | Quiet when |
+|---|---|---|
+| `act-now` | every red item and host: what is wrong, since when, where to look | nothing is red |
+
+Act-now cannot be hidden: when neither side names it, it heads the left. A widget named twice is
+refused.
 
 ## New services
 

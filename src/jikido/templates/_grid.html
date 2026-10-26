@@ -1,14 +1,4 @@
 {% from "_icon.html" import icon %}
-{% if act_now %}
-<section class="act-now" aria-label="Act now">
-  <ul>
-    {% for line, since in act_now %}
-    <li><span class="what">{{ line.title }}</span> {{ line.problem }} since {{ since }}
-      {%- if line.where %}<span class="where"> · {{ line.where }}</span>{% endif %}</li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
 {% if editing %}{% for notice in notices %}<p class="notice">{{ notice }}</p>{% endfor %}{% endif %}
 {% if editing and new_items %}
 <section class="new-pane">

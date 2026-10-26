@@ -38,6 +38,7 @@ class Host(Entry):
     role: str | None = None
     summary: str | None = None
     status: str | None = None
+    check: bool = True
 
 
 class Device(Entry):

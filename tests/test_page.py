@@ -102,3 +102,22 @@ def test_store_unreadable(tmp_path: Path) -> None:
     page, notices = PageStore(path).load()
     assert page == Page()
     assert notices[0].startswith("page.yaml: cannot read")
+
+
+def test_widgets() -> None:
+    assert Page().widgets.sides == {"left": ["act-now"], "right": []}
+    moved = parse("widgets: {right: [act-now]}\n").widgets
+    assert moved.sides == {"left": [], "right": ["act-now"]}
+
+
+@pytest.mark.parametrize(
+    ("text", "problem"),
+    [
+        ("widgets: {left: [act-now], right: [act-now]}\n", "placed more than once: act-now"),
+        ("widgets: {left: [clock]}\n", "widgets.left.0"),
+        ("widgets: {top: []}\n", "widgets.top"),
+    ],
+)
+def test_widgets_refused(text: str, problem: str) -> None:
+    with pytest.raises(ValueError, match=problem):
+        parse(text)

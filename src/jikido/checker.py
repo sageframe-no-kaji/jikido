@@ -49,11 +49,12 @@ class Checked:
 
 
 def pinged(hosts: Mapping[str, Host]) -> dict[str, tuple[str, ...]]:
-    """Hosts to ping, with their addresses: live hosts with at least one address."""
+    """Hosts to ping, with their addresses: live hosts with at least one address, except those
+    marked `check: false`, such as a laptop that sleeps."""
     found: dict[str, tuple[str, ...]] = {}
     for name, entry in hosts.items():
         addresses = tuple(a for a in (entry.network.ip_lan, entry.network.ip_tailscale) if a)
-        if entry.status in LIVE_HOST and addresses:
+        if entry.check and entry.status in LIVE_HOST and addresses:
             found[name] = addresses
     return found
 

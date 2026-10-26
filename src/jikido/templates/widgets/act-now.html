@@ -1,0 +1,10 @@
+{% if act_now %}
+<section class="widget act-now" aria-label="Act now">
+  <ul>
+    {% for line, since in act_now %}
+    <li><span class="what">{{ line.title }}</span> {{ line.problem }} since {{ since }}
+      {%- if line.where %}<span class="where">{{ line.where }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

@@ -111,19 +111,37 @@ img.icon { object-fit: contain; padding: 0.15rem; }
 .pane li.warn .title { color: var(--yellow); }
 .pane li.warn .dot { background: var(--yellow); }
 
-/* Act-now: above the grid, never hidden, gone when nothing is red. */
-.act-now { margin-bottom: 1.75rem; padding: 0.6rem 0.9rem; border-left: 3px solid var(--red); background: var(--lift); }
-.act-now ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.3rem; }
+/* The sides: a column either side of the page for widgets, the centre unchanged. Below the
+   width that holds all three, the left's widgets sit above the page and the right's below. */
+.page { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(0, 63rem) minmax(14rem, 1fr); }
+main { width: 100%; }
+.side { min-width: 0; padding: 3.5rem 1.25rem 2rem; }
+.side > * { max-width: 20rem; }
+.side.left > * { margin-left: auto; }
+.side > * + * { margin-top: 1.25rem; }
+.widget { padding: 0.6rem 0.9rem; background: var(--lift); border: 1px solid var(--rule); border-radius: 4px; }
+
+/* Act-now: never hidden, gone when nothing is red. */
+.act-now { border-left: 3px solid var(--red); }
+.act-now ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
 .act-now .what { font-weight: 700; color: var(--red); }
-.act-now .where { color: var(--accent); }
+.act-now .where { display: block; color: var(--accent); font-size: 0.85rem; }
 
 .notice { margin-top: 2rem; color: var(--accent); font-size: 0.85rem; }
 
+@media (max-width: 92rem) {
+  .page { grid-template-columns: minmax(0, 1fr); }
+  .side { width: 100%; max-width: 63rem; margin: 0 auto; padding: 0 1.5rem; }
+  .side > * { max-width: none; }
+  .side.left > :first-child { margin-top: 3rem; }
+  .side.right > :last-child { margin-bottom: 3rem; }
+}
 @media (max-width: 900px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
   main { padding: 2rem 1rem 3rem; }
+  .side { padding: 0 1rem; }
   .bar { left: 1rem; right: 1rem; }
   .grid { grid-template-columns: minmax(0, 1fr); }
   .greeting { font-size: 2.2rem; }

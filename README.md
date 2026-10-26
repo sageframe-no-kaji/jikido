@@ -13,7 +13,7 @@
 - **Groups.** Services and bookmarks in groups you pick by checkbox. Each item shows an icon and its host in lighter text.
 - **Panes on a grid.** Groups, lists and report panes sit in fixed columns. Edit mode adds, removes and drags them. Outside edit mode nothing moves.
 - **Icons.** Material Design Icons, bundled, and your own SVG or PNG files. A picker searches both.
-- **Three states.** Ok shows nothing. Yellow is maintenance: a pending reboot, stale updates, a reporter gone silent; listed in a maintenance pane. Red is act now: the name turns red in place, and a fixed pane above the grid says what is wrong, since when, and what to do. There is no green.
+- **Three states.** Ok shows nothing. Yellow is maintenance: a pending reboot, stale updates, a reporter gone silent; listed in a maintenance pane. Red is act now: the name turns red in place, and a box beside the grid says what is wrong, since when, and what to do. There is no green.
 - **Host down.** Every service on an unreachable host turns red; the act-now pane shows one line for the host.
 - **Checker.** Built in. Requests every checked service through your reverse proxy and pings every host, every 30 seconds or less.
 - **Komodo and Kuma.** Optional. The Komodo reader adds container and stack state (exited, restarting, unhealthy). The Kuma reader shows Uptime Kuma monitors.

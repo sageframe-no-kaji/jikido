@@ -55,6 +55,8 @@
     </details>
     {% endif %}
   </nav>
+  <div class="page">
+  {% set side = "left" %}{% include "_aside.html" %}
   <main>
     <form class="bar{% if query %} open{% endif %}" x-data="bar" :class="{ open: q }"
           data-query="{{ query }}" data-search="{{ search }}"
@@ -82,5 +84,7 @@
       {% include "_grid.html" %}
     </div>
   </main>
+  {% set side = "right" %}{% include "_aside.html" %}
+  </div>
 </body>
 </html>

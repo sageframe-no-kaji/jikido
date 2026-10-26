@@ -216,7 +216,8 @@ def test_the_light_and_act_now(client: TestClient, dataset: Path) -> None:
     grid = client.get("/partials/grid").text
     assert 'data-key="box-paperless" class="ok"' in grid  # checked at its address
     assert 'data-key="mqtt">' in grid  # no address and no hosts.yaml: nothing watches it
-    assert 'data-key="vine">' in grid and "act-now" not in grid
+    assert 'data-key="vine">' in grid
+    assert "act-now" not in client.get("/partials/side/left").text
     (dataset / "inventory" / "hosts.yaml").write_text(
         "hosts:\n  box: {network: {ip_lan: 192.0.2.1}}\n"
     )
@@ -225,13 +226,27 @@ def test_the_light_and_act_now(client: TestClient, dataset: Path) -> None:
     watch = client.app.state.watch  # type: ignore[attr-defined]  # Starlette types .app as ASGIApp
     now = datetime.now(UTC)
     watch.publish("checker", {service("box-paperless"): Finding("fail", "answered 502", now)})
-    grid = client.get("/partials/grid").text
-    assert 'data-key="box-paperless" class="fail"' in grid
+    assert 'data-key="box-paperless" class="fail"' in client.get("/partials/grid").text
+    left = client.get("/partials/side/left").text
     london = now.astimezone(ZoneInfo("Europe/London"))
-    assert f"answered 502 since {london:%H:%M}" in grid and "· on box" in grid
+    assert f"answered 502 since {london:%H:%M}" in left and ">on box<" in left
+    assert "act-now" in client.get("/").text
 
     earlier = datetime(2026, 1, 2, 9, 30, tzinfo=UTC)
     watch.publish("checker", {host("box"): Finding("fail", "not answering ping", earlier)})
-    grid = client.get("/partials/grid").text
-    assert 'data-key="mqtt" class="fail"' in grid
-    assert "not answering ping since 2 Jan 09:30" in grid and "2 services on it" in grid
+    assert 'data-key="mqtt" class="fail"' in client.get("/partials/grid").text
+    left = client.get("/partials/side/left").text
+    assert "not answering ping since 2 Jan 09:30" in left and "2 services on it" in left
+
+
+def test_widgets_go_where_page_yaml_puts_them(client: TestClient, dataset: Path) -> None:
+    watch = client.app.state.watch  # type: ignore[attr-defined]  # Starlette types .app as ASGIApp
+    watch.publish("checker", {service("box-paperless"): Finding("fail", "down", datetime.now(UTC))})
+    page = dataset / "page.yaml"
+    page.write_text(page.read_text() + "widgets:\n  right: [act-now]\n")
+    assert "act-now" not in client.get("/partials/side/left").text
+    assert "act-now" in client.get("/partials/side/right").text
+    whole = client.get("/").text
+    assert 'id="side-left"' in whole and 'id="side-right"' in whole
+    assert whole.index("act-now") > whole.index('id="side-right"')
+    assert client.get("/partials/side/middle").status_code == 422

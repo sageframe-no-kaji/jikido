@@ -1,4 +1,4 @@
-"""The page: the full page at `/`, its two refreshed regions as partials, the dataset's icons,
+"""The page: the full page at `/`, its refreshed regions as partials, the dataset's icons,
 and the page's writes to page.yaml behind the edit session.
 
 `?q=` runs the bar's rule on the server and redirects, so a browser's address bar can use
@@ -10,7 +10,7 @@ from collections.abc import Callable, Collection
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import PurePath
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
@@ -188,6 +188,10 @@ def make_router(
             response.headers["X-Jikido-Refused"] = "1"
         return response
 
+    def side_context(built: items.Catalog, side: str) -> dict[str, Any]:
+        current, _ = store.load()
+        return status(built) | {"widgets": current.widgets.sides[side]}
+
     def need_session(request: Request) -> None:
         if not session.signed_in(settings, request):
             raise HTTPException(401, "sign in to edit")
@@ -213,6 +217,7 @@ def make_router(
                 return RedirectResponse(target, status_code=302)
         context = header_context(current.header) | grid_context(built, notices)
         context |= {
+            "sides": {side: side_context(built, side) for side in ("left", "right")},
             "query": q or "",
             "search": current.links.search or "",
             "infra_pages": docs.pages(settings.data_dir / "docs"),
@@ -230,6 +235,11 @@ def make_router(
     @router.get("/partials/grid", response_class=HTMLResponse)
     def grid(request: Request, edit: bool = False) -> Response:
         return render_grid(request, edit and session.signed_in(settings, request))
+
+    @router.get("/partials/side/{side}", response_class=HTMLResponse)
+    def side(request: Request, side: Literal["left", "right"]) -> Response:
+        built, _ = catalog()
+        return templates.TemplateResponse(request, "_side.html", side_context(built, side))
 
     @router.post("/session", status_code=204)
     async def sign_in(body: SignIn, request: Request) -> Response:
