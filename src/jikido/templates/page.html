@@ -52,9 +52,10 @@
     {% endif %}
   </nav>
   <main>
-    <form class="bar" x-data="bar" data-query="{{ query }}" data-search="{{ search }}"
+    <form class="bar{% if query %} open{% endif %}" x-data="bar" :class="{ open: q }"
+          data-query="{{ query }}" data-search="{{ search }}"
           @submit.prevent="go()" autocomplete="off">
-      <input type="text" name="q" x-model="q" @input="selected = 0" autofocus
+      <input type="text" name="q" x-ref="input" x-model="q" @input="selected = 0" autofocus
              aria-label="Open or search"
              @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"
              @keydown.escape="q = ''" value="{{ query }}">

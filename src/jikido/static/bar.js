@@ -45,6 +45,15 @@ function bar() {
     selected: 0,
     init() {
       this.q = this.$el.dataset.query || "";
+      // The bar stays hidden until you type. A printable key pressed anywhere on the page,
+      // outside another field and outside edit mode, lands in the bar.
+      document.addEventListener("keydown", (event) => {
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.key.length !== 1 || document.body.classList.contains("editing")) return;
+        const target = event.target;
+        if (target.closest && target.closest("input, textarea, select, [contenteditable]")) return;
+        this.$refs.input.focus();
+      });
     },
     items() {
       const source = document.getElementById("jikido-items");
