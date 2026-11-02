@@ -4,7 +4,7 @@
 
 > Jikidō is a start page for a homelab. The page opens with the cursor in a search bar: type a few letters and press Return to open a service or bookmark, or type anything else to search your SearXNG. Below the bar are your services in groups you arrange, and your task lists. Jikidō checks every service and host, reads Komodo and Uptime Kuma if you run them, and accepts reports from scripts on other machines. When everything is fine it shows nothing about status. When something needs maintenance its name turns yellow. When something is down its name turns red, and a pane at the top says what is wrong and what to do.
 
-**Status:** In development as of November 2026. The intake, page, bar, password-protected editing, icons, checker and pushed reports are built. Live report verification and v1.0 acceptance are next; lists and readers follow v1.0.
+**Status:** In development as of November 2026. The intake, page, bar, password-protected editing, icons, checker and pushed reports are built and deployed. Live report arrival, recovery, silence detection and restart persistence are verified. v1.0 acceptance is next; lists and readers follow v1.0.
 
 ## What Jikidō does
 
@@ -76,7 +76,7 @@ Python 3.12+ with uv. FastAPI serves the pages and the push API. Jinja2 renders 
 | | |
 |---|---|
 | Now | Header, weather, configurable message rotation, groups in `page.yaml` ([format](docs/page.md)), the bar and `?q=`. Password-protected editing, drag and drop, links, icons and new inventory services. Inventory and page sets pushed in and served. The checker checks services and hosts every 15 seconds, confirms failures with a second attempt, and shows grey dots or red names with act-now in a side column. Host failures collapse into one act-now line. Validated reports persist across restart, detect silence, carry actions and links, and appear in maintenance and report widgets even without checker targets. |
-| Next | Live report verification, then v1.0 acceptance. |
+| Next | v1.0 acceptance: browser use, live reboot-cycle and search witnesses, and retirement of the previous start page. |
 | Later | Lists, Komodo and Kuma readers, generated items, then public release. |
 
 ## Installation
