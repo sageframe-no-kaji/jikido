@@ -10,7 +10,7 @@ from jikido.app import create_app
 from jikido.config import Settings
 from tests.conftest import AUTH, make_tar
 
-GOOD = b"# a comment kept as sent\nhosts:\n  alpha: {network: {ip_lan: 192.0.2.10}}\n"
+GOOD = b"# a comment kept as sent\nhosts:\n  alpha: {addresses: [192.0.2.10]}\n"
 
 
 def test_push_needs_the_token(client: TestClient) -> None:
@@ -33,15 +33,27 @@ def test_inventory_stored_as_sent(client: TestClient, settings: Settings) -> Non
 
 def test_bad_inventory_refused_and_last_good_kept(client: TestClient, settings: Settings) -> None:
     client.post("/push/inventory/hosts", content=GOOD, headers=AUTH)
-    bad = b"hosts:\n  alpha: {role: docker}\n"
+    bad = b"hosts:\n  alpha: {addresses: 192.0.2.10}\n"
     response = client.post("/push/inventory/hosts", content=bad, headers=AUTH)
     assert response.status_code == 422
-    assert "hosts.alpha.network" in response.json()["detail"]
+    assert "hosts.alpha.addresses" in response.json()["detail"]
     assert (settings.data_dir / "inventory" / "hosts.yaml").read_bytes() == GOOD
 
 
-def test_unknown_inventory_file_refused(client: TestClient) -> None:
-    assert client.post("/push/inventory/moca", content=b"a: 1", headers=AUTH).status_code == 422
+def test_undocumented_field_refused_and_named(client: TestClient, settings: Settings) -> None:
+    bad = b"services:\n  wiki: {host: alpha, status: active, port: 8080}\n"
+    response = client.post("/push/inventory/services", content=bad, headers=AUTH)
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert "services.yaml" in detail and "services.wiki.port" in detail
+    assert not (settings.data_dir / "inventory" / "services.yaml").exists()
+
+
+@pytest.mark.parametrize("name", ["iot", "networks", "moca"])
+def test_unknown_inventory_file_refused(client: TestClient, name: str) -> None:
+    response = client.post(f"/push/inventory/{name}", content=b"a: 1", headers=AUTH)
+    assert response.status_code == 422
+    assert "devices, hosts, services" in response.json()["detail"]
 
 
 @pytest.mark.parametrize(

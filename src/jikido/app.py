@@ -39,9 +39,10 @@ def create_app(
     watch = Watch()
 
     def targets() -> list[checker.Target]:
+        page = store.load()[0]
         services, _ = items.load_services(settings.data_dir)
-        hosts, _ = items.load_hosts(settings.data_dir)
-        return checker.targets(store.load()[0], services, hosts)
+        hosts, _ = items.load_all_hosts(settings.data_dir, page)
+        return checker.targets(page, services, hosts)
 
     watcher = checker.Checker(watch, targets, checker.prober(weather.client))
 

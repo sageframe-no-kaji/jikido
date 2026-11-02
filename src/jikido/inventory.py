@@ -1,86 +1,61 @@
-"""The inventory's format, written down: one schema per file, checked on every push.
+"""The inventory's format: Jikidō's own, published in docs/inventory.md, checked on every push.
 
-Each file is a top-level mapping of entry name to entry. Fields Jikidō reads are typed; every
-other field is kept and ignored, so the inventory can grow without a Jikidō release.
+Three files, each a top-level mapping of entry name to entry: services, hosts, devices. Only the
+fields Jikidō acts on are in the format, and every model is strict: an undocumented field is
+refused and named, so a source that drifts fails at push time and is never quietly misread. A
+field joins the format in the work that first reads it.
 """
 
-from typing import Any
-
 import yaml
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, Field, ValidationError
+
+from jikido.page import Strict, Url
 
 
-class Entry(BaseModel):
-    """Any inventory row: unknown fields are allowed and kept."""
-
-    model_config = ConfigDict(extra="allow")
-
-
-class Service(Entry):
+class Service(Strict):
     host: str
     status: str
+    name: str | None = None
+    container: str | None = None
     check: bool = True
     launcher: bool = True
-    name: str | None = None
-    port: int | None = None
-    container: str | None = None
-    notes: str | None = None
-    tunnel: bool = False
 
 
-class HostNetwork(Entry):
-    ip_lan: str | None = None
-    ip_tailscale: str | None = None
+class Host(Strict):
+    """A machine to ping. It is live when `status` is unset or `active`."""
 
-
-class Host(Entry):
-    network: HostNetwork
-    role: str | None = None
-    summary: str | None = None
+    addresses: list[str] = Field(default_factory=list)
     status: str | None = None
     check: bool = True
 
 
-class Device(Entry):
-    status: str
-    vlan: str | None = None
-    ip: str | None = None
-    mac: str | None = None
+class Device(Strict):
+    """Anything else on the network. Stored now; the bar reads devices from ho-06.6."""
+
+    title: str | None = None
+    status: str | None = None
+    address: str | None = None
+    kind: str | None = None
+    where: str | None = None
+    url: Url | None = None
 
 
-class Vlan(Entry):
-    id: int
-    subnet: str
-    gateway: str | None = None
-    ranges: list[dict[str, Any]] = []
-
-
-class ServicesFile(BaseModel):
+class ServicesFile(Strict):
     services: dict[str, Service]
 
 
-class HostsFile(BaseModel):
+class HostsFile(Strict):
     hosts: dict[str, Host]
 
 
-class DevicesFile(BaseModel):
+class DevicesFile(Strict):
     devices: dict[str, Device]
-
-
-class IotFile(BaseModel):
-    iot: dict[str, Device]
-
-
-class NetworksFile(BaseModel):
-    vlans: dict[str, Vlan]
 
 
 SCHEMAS: dict[str, type[BaseModel]] = {
     "services": ServicesFile,
     "hosts": HostsFile,
     "devices": DevicesFile,
-    "iot": IotFile,
-    "networks": NetworksFile,
 }
 
 
@@ -92,7 +67,9 @@ def validate(name: str, text: str) -> BaseModel:
     """Parse and check one inventory file; raise InventoryError naming every bad field."""
     schema = SCHEMAS.get(name)
     if schema is None:
-        raise InventoryError(f"unknown inventory file {name!r}; expected one of {sorted(SCHEMAS)}")
+        raise InventoryError(
+            f"unknown inventory file {name!r}; Jikidō takes {', '.join(sorted(SCHEMAS))}"
+        )
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as exc:

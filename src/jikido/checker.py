@@ -53,7 +53,7 @@ def pinged(hosts: Mapping[str, Host]) -> dict[str, tuple[str, ...]]:
     marked `check: false`, such as a laptop that sleeps."""
     found: dict[str, tuple[str, ...]] = {}
     for name, entry in hosts.items():
-        addresses = tuple(a for a in (entry.network.ip_lan, entry.network.ip_tailscale) if a)
+        addresses = tuple(a for a in entry.addresses if a)
         if entry.check and entry.status in LIVE_HOST and addresses:
             found[name] = addresses
     return found

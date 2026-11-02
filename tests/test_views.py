@@ -49,7 +49,7 @@ icons:
 SERVICES = """\
 services:
   box-paperless: {host: box, status: active, name: paperless}
-  mqtt: {host: box, status: active, port: 1883}
+  mqtt: {host: box, status: active}
 """
 
 
@@ -218,9 +218,7 @@ def test_the_light_and_act_now(client: TestClient, dataset: Path) -> None:
     assert 'data-key="mqtt">' in grid  # no address and no hosts.yaml: nothing watches it
     assert 'data-key="vine">' in grid
     assert "act-now" not in client.get("/partials/side/left").text
-    (dataset / "inventory" / "hosts.yaml").write_text(
-        "hosts:\n  box: {network: {ip_lan: 192.0.2.1}}\n"
-    )
+    (dataset / "inventory" / "hosts.yaml").write_text("hosts:\n  box: {addresses: [192.0.2.1]}\n")
     assert 'data-key="mqtt" class="ok"' in client.get("/partials/grid").text
 
     watch = client.app.state.watch  # type: ignore[attr-defined]  # Starlette types .app as ASGIApp

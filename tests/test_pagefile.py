@@ -41,6 +41,14 @@ def layout(text: str) -> list[list[tuple[str, list[str]]]]:
     return [[(g.group, g.items) for g in column] for column in parse(text).columns]
 
 
+def test_a_hand_written_hosts_section_is_kept(path: Path) -> None:
+    hosts = "hosts:\n  # the attic machine\n  attic: {addresses: [192.0.2.10], check: false}\n"
+    path.write_text(PAGE + hosts)
+    text = run(path, pagefile.move_pane(0, 1, 1, 0))
+    assert text.endswith(hosts)
+    assert parse(text).hosts["attic"].check is False
+
+
 def test_unchanged_file_round_trips(path: Path) -> None:
     assert run(path, lambda doc: None) == PAGE
 

@@ -1,0 +1,12 @@
+# An example devices.yaml in Jikidō's inventory format (docs/inventory.md).
+# Stored and validated; the bar finds devices from a later release.
+devices:
+  hall-ap:
+    title: Hall access point
+    status: active
+    address: 192.0.2.60
+    kind: access point
+    where: hallway ceiling
+    url: http://192.0.2.60
+  garage-sensor: {title: Garage sensor, kind: sensor, where: garage shelf}
+  Kitchen Bulb: {status: replacing, kind: bulb, where: kitchen}   # the key is its title

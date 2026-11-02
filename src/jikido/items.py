@@ -1,8 +1,9 @@
 """Items: everything the page can show or launch, from `page.yaml` and the pushed inventory.
 
 An inventory row launches at the page's URL pattern when it has `launcher: true` and a `name`.
-Tunnel rows follow the same pattern: their `name` is the public hostname. A row with no `name`
-has no address a browser can use, so it can sit in a group as plain text but is not launchable.
+A public site behind a tunnel opens the same way: its `name` is the public hostname. A row with
+no `name` has no address a browser can use, so it can sit in a group as plain text but is not
+launchable.
 """
 
 from collections.abc import Callable
@@ -85,6 +86,24 @@ def load_hosts(data_dir: Path) -> tuple[dict[str, Host], list[str]]:
     except InventoryError as exc:
         return {}, [str(exc)]
     return model.hosts, []
+
+
+def merge_hosts(page: Page, inventory: dict[str, Host]) -> tuple[dict[str, Host], list[str]]:
+    """Every known host: the inventory's, and the page's, which win a name they share."""
+    hosts = dict(inventory)
+    notices: list[str] = []
+    for name, own in page.hosts.items():
+        if name in hosts:
+            notices.append(f"page.yaml: host {name!r} is also in the inventory; the page's wins")
+        hosts[name] = Host(addresses=list(own.addresses), check=own.check)
+    return hosts, notices
+
+
+def load_all_hosts(data_dir: Path, page: Page) -> tuple[dict[str, Host], list[str]]:
+    """The pushed hosts merged with the page's, and every notice about either."""
+    inventory, problems = load_hosts(data_dir)
+    hosts, notices = merge_hosts(page, inventory)
+    return hosts, problems + notices
 
 
 IconDefault = Callable[[str, str], str | None]

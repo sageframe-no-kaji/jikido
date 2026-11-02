@@ -127,17 +127,18 @@ def make_router(
     def catalog() -> tuple[items.Catalog, list[str]]:
         page, notices = store.load()
         services, problems = items.load_services(settings.data_dir)
+        _, host_notices = items.load_all_hosts(settings.data_dir, page)
         files, mdi = icons.own(icons_dir), icons.mdi_names()
         built = items.build(
             page, services, lambda key, title: icons.default(key, title, files, mdi)
         )
-        return built, notices + problems + built.notices
+        return built, notices + problems + host_notices + built.notices
 
     def status(built: items.Catalog) -> dict[str, Any]:
         """Each watched item's state for its dot, and act-now's lines in the page's zone."""
         page, _ = store.load()
         services, _ = items.load_services(settings.data_dir)
-        hosts, _ = items.load_hosts(settings.data_dir)
+        hosts, _ = items.load_all_hosts(settings.data_dir, page)
         picture = watch.picture(checker.watched(page, services, hosts, built.items))
         zone, today = page.header.zone, clock().astimezone(page.header.zone).date()
 

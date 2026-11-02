@@ -29,7 +29,7 @@ notes:
 )
 SERVICE_ROWS: dict[str, dict[str, object]] = {
     "web": {"name": "web", "container": "svc-web"},
-    "mqtt": {"port": 1883},
+    "mqtt": {},
     "far": {"name": "far", "host": "away"},
     "nobody": {"host": "nowhere"},
     "unchecked": {"name": "unchecked", "check": False},
@@ -43,11 +43,11 @@ SERVICES = {
 HOSTS = {
     name: Host.model_validate(fields)
     for name, fields in {
-        "box": {"network": {"ip_lan": "192.0.2.10", "ip_tailscale": "198.51.100.10"}},
-        "away": {"network": {"ip_tailscale": "198.51.100.20"}},
-        "off": {"network": {"ip_lan": "192.0.2.30"}, "status": "stopped"},
-        "blank": {"network": {}},
-        "lid": {"network": {"ip_lan": "192.0.2.40"}, "check": False},
+        "box": {"addresses": ["192.0.2.10", "198.51.100.10"]},
+        "away": {"addresses": ["198.51.100.20"], "status": "active"},
+        "off": {"addresses": ["192.0.2.30"], "status": "stopped"},
+        "blank": {},
+        "lid": {"addresses": ["192.0.2.40"], "check": False},
     }.items()
 }
 

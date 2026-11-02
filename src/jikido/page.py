@@ -115,6 +115,13 @@ class PageService(Strict):
     check: bool = True
 
 
+class PageHost(Strict):
+    """A machine to ping, declared on the page, for anyone with no inventory to push."""
+
+    addresses: list[str] = Field(min_length=1)
+    check: bool = True
+
+
 class Group(Strict):
     group: str
     items: list[str] = []
@@ -153,6 +160,7 @@ class Page(Strict):
     widgets: Widgets = Field(default_factory=Widgets)
     bookmarks: dict[str, Bookmark] = {}
     services: dict[str, PageService] = {}
+    hosts: dict[str, PageHost] = {}
     titles: dict[str, str] = {}
     icons: dict[str, Icon] = {}
     notes: dict[str, str] = {}

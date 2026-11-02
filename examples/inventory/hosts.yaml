@@ -1,0 +1,5 @@
+# An example hosts.yaml in Jikidō's inventory format (docs/inventory.md).
+hosts:
+  cellar: {addresses: [192.0.2.20, 198.51.100.20]}
+  laptop: {addresses: [198.51.100.40], check: false}   # sleeps; never pinged
+  old-nas: {addresses: [192.0.2.50], status: retired}  # not live; never pinged

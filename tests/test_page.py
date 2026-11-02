@@ -59,6 +59,8 @@ def test_parse_empty_is_defaults() -> None:
         ("columns: [[{group: G, items: [a], colour: red}]]\n", "columns.0.0.colour"),
         ("icons: {a: ../page.yaml}\n", "not an icon name"),
         ("icons: {a: 'x\" onerror'}\n", "not an icon name"),
+        ("hosts: {box: {addresses: []}}\n", "hosts.box.addresses"),
+        ("hosts: {box: {addresses: [192.0.2.1], status: active}}\n", "hosts.box.status"),
     ],
 )
 def test_parse_refuses(text: str, problem: str) -> None:

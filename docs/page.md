@@ -44,6 +44,9 @@ bookmarks:                      # anything that is not a service
 services:                       # services defined here, for anyone with no inventory to push
   printer: {title: Printer, url: http://printer.example.net, host: shelf}   # check: false to leave it unwatched
 
+hosts:                          # machines to ping, for anyone with no inventory to push
+  shelf: {addresses: [192.0.2.30]}         # check: false for one that sleeps
+
 titles:                         # display names, mostly for inventory services
   paperless: Paperless
 
@@ -57,10 +60,44 @@ notes:                          # what act-now says to do when the item is red
 dismissed: [old-wiki]           # inventory services kept out of edit mode's New pane
 ```
 
+## Fields
+
+Every field the file takes. Anything else is refused.
+
+| Section | Field | Meaning |
+|---|---|---|
+| `header` | `name` | the greeting's name |
+| | `logo` | a file in `icons/` |
+| | `calendar` | where the date links |
+| | `timezone` | an IANA zone name; default `UTC` |
+| | `latitude`, `longitude` | where the weather is; both, or no weather |
+| | `units` | `metric` (default) or `imperial` |
+| | `messages` | `true` (default) to show a message from `messages.txt` |
+| | `message_every` | minutes until the next message; default 1440 |
+| `links` | `domain` | fills `{domain}` in `pattern` |
+| | `pattern` | where an inventory service opens; must contain `{name}` |
+| | `search` | where the bar sends text that matches nothing; must contain `{query}` |
+| `columns` | `group` | a pane's title |
+| | `items` | the keys it holds, in order |
+| `widgets` | `left`, `right` | widget names, top to bottom |
+| `bookmarks` | `title`, `url` | a link that is not a service |
+| `services` | `title`, `url` | a service defined here |
+| | `host` | the host it runs on; when that host is down it turns red with it |
+| | `check` | `false` to leave it unwatched; default `true` |
+| `hosts` | `addresses` | the addresses to ping, at least one |
+| | `check` | `false` to leave it unpinged; default `true` |
+| `titles` | | key → display name |
+| `icons` | | key → MDI name or file in `icons/` |
+| `notes` | | key → what act-now says to do when it is red |
+| `dismissed` | | inventory keys kept out of the New pane |
+
+Edit mode never writes `hosts:` or `widgets:`; edit them by hand. Every page edit keeps them as
+written.
+
 ## Items
 
-A group names its items by key: an inventory service's key in `services.yaml`, or a key under
-`bookmarks` or `services` here. If a key is used twice, the entry in `page.yaml` wins. A key
+A group names its items by key: an inventory service's key ([inventory](inventory.md)), or a
+key under `bookmarks` or `services` here. If a key is used twice, the entry in `page.yaml` wins. A key
 that names nothing shows as plain text in its place, with a notice. A link made on the page gets
 its title as its key, in lower case with words joined by `-`.
 
@@ -87,9 +124,10 @@ Jikidō checks every 15 seconds, all at once, the way you reach each thing:
   its `pattern` address, a page service at its `url`. Any answer below 500 is up, a login page
   or a redirect included. A 5xx, a refused connection, a certificate error or no answer in
   4 seconds is down.
-- every host in the inventory's `hosts.yaml` whose `status` is unset or `active`, pinged at its
-  `ip_lan` and `ip_tailscale`. Any address answering is up. A host with `check: false`, such as
-  a laptop that sleeps, is not pinged.
+- every host under `hosts:` here, and every host in the [inventory](inventory.md) whose
+  `status` is unset or `active`, pinged at each of its `addresses`. Any address answering is up.
+  A host with `check: false`, such as a laptop that sleeps, is not pinged. A host named both here
+  and in the inventory takes the entry here, with a notice.
 
 A failure is tried again 5 seconds later; only a second failure counts. Every watched item
 carries a small grey dot. When it is down the dot and the name turn red, in place, and the

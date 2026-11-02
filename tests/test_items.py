@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from jikido.inventory import Service
-from jikido.items import build, launch_url, load_hosts, load_services
+from jikido.inventory import Host, Service
+from jikido.items import build, launch_url, load_all_hosts, load_hosts, load_services
 from jikido.page import Links, parse
 
 LINKS = Links(domain="example.net")
@@ -19,9 +19,8 @@ def service(**fields: object) -> Service:
     ("fields", "url"),
     [
         ({"name": "paperless"}, "https://paperless.example.net"),
-        ({"name": "baserow", "tunnel": True}, "https://baserow.example.net"),
         ({"name": "redirect", "launcher": False}, None),
-        ({"port": 1883}, None),
+        ({}, None),  # no name: no address by name
         ({"name": "old", "status": "retired"}, None),
     ],
 )
@@ -65,7 +64,7 @@ titles:
     )
     services = {
         "box-paperless": service(name="paperless"),
-        "mqtt": service(port=1883),
+        "mqtt": service(),
     }
     catalog = build(page, services)
     work, home = catalog.columns[0][0], catalog.columns[1][0]
@@ -122,7 +121,7 @@ dismissed: [box-mail]
         "box-mail": service(name="mail"),
         "box-zulu": service(name="zulu"),
         "box-alpha": service(name="alpha"),
-        "box-db": service(port=5432),
+        "box-db": service(),
         "shared": service(name="shared"),
     }
     catalog = build(page, services, lambda key, title: f"{title}-icon")
@@ -137,9 +136,34 @@ def test_load_hosts(tmp_path: Path) -> None:
     assert load_hosts(tmp_path) == ({}, [])
     inventory = tmp_path / "inventory"
     inventory.mkdir()
-    (inventory / "hosts.yaml").write_text("hosts:\n  box: {network: {ip_lan: 192.0.2.1}}\n")
+    (inventory / "hosts.yaml").write_text("hosts:\n  box: {addresses: [192.0.2.1]}\n")
     hosts, notices = load_hosts(tmp_path)
-    assert hosts["box"].network.ip_lan == "192.0.2.1" and notices == []
+    assert hosts["box"].addresses == ["192.0.2.1"] and notices == []
     (inventory / "hosts.yaml").write_text("hosts:\n  box: {role: nas}\n")
     hosts, notices = load_hosts(tmp_path)
-    assert hosts == {} and "hosts.box.network" in notices[0]
+    assert hosts == {} and "hosts.box.role" in notices[0]
+
+
+def test_page_hosts_win_a_shared_name(tmp_path: Path) -> None:
+    inventory = tmp_path / "inventory"
+    inventory.mkdir()
+    (inventory / "hosts.yaml").write_text(
+        "hosts:\n  box: {addresses: [192.0.2.1]}\n  far: {addresses: [198.51.100.2]}\n"
+    )
+    page = parse(
+        "hosts:\n  box: {addresses: [192.0.2.9], check: false}\n  attic: {addresses: [a]}\n"
+    )
+    hosts, notices = load_all_hosts(tmp_path, page)
+    assert hosts["box"] == Host(addresses=["192.0.2.9"], check=False)
+    assert hosts["far"].addresses == ["198.51.100.2"] and hosts["attic"].addresses == ["a"]
+    assert notices == ["page.yaml: host 'box' is also in the inventory; the page's wins"]
+    (inventory / "hosts.yaml").write_text("hosts:\n  box: {ip: 1}\n")
+    hosts, notices = load_all_hosts(tmp_path, page)
+    assert sorted(hosts) == ["attic", "box"] and "hosts.box.ip" in notices[0]
+
+
+def test_a_stale_hosts_file_shows_a_notice(tmp_path: Path) -> None:
+    inventory = tmp_path / "inventory"
+    inventory.mkdir()
+    (inventory / "hosts.yaml").write_text("hosts:\n  box: {network: {ip_lan: 192.0.2.1}}\n")
+    assert "hosts.box.network" in load_all_hosts(tmp_path, parse(""))[1][0]

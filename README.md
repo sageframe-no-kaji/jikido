@@ -57,15 +57,15 @@ One process in one container. Every source is read as current state on a schedul
 
 ## Inventory
 
-Jikidō reads an inventory of YAML files pushed to it from a git repository:
+`page.yaml` stands alone: services, bookmarks and the hosts to ping can all live there. An inventory is optional, for anyone who keeps their services and machines in records of their own. Jikidō takes it in its own format, three YAML files pushed to it:
 
 | File | Holds | Used for |
 |---|---|---|
-| `services.yaml` | one row per service: name, host, port, container, check and launcher flags | items, checker targets |
-| `hosts.yaml` | one row per host: name, addresses | pings, host labels |
-| `devices.yaml`, `iot.yaml`, `networks.yaml` | everything else on the network | validated and stored |
+| `services.yaml` | one row per service: host, status, name, container, check and launcher flags | items, checker targets |
+| `hosts.yaml` | one row per host: addresses, status, check | pings, host-down collapse |
+| `devices.yaml` | everything else on the network: title, status, address, kind, where, URL | validated and stored |
 
-A git hook sends every `*.yaml` in the inventory directory after a commit that touches it; the same command runs by hand. Nothing else in that directory is sent. A sample inventory in this repository shows the format. Services can also be defined directly in `page.yaml` for anyone without an inventory.
+Each field is documented in [docs/inventory.md](docs/inventory.md), and nothing else is accepted: a push with an undocumented field or file is refused, naming it, and the last good copy stays. Whatever your records look like, a script on your side translates them into this format and pushes each file, from a git hook or by hand. `examples/` holds a sample page and inventory in this format, and the tests run on it.
 
 ## Tech stack
 
@@ -87,7 +87,7 @@ Python 3.12+ with uv. FastAPI serves the pages and the push API. Jinja2 renders 
 
 | File | Holds | Edited by |
 |---|---|---|
-| `page.yaml` | header settings, panes and order, groups, icons, bookmarks, dismissed items | edit mode or by hand |
+| `page.yaml` | header settings, panes and order, groups, icons, bookmarks, services, hosts, dismissed items | edit mode or by hand |
 | `tasks.md` | lists, one per `##` section | the page or by hand |
 | `messages.txt` | daily messages, separated by `---` | the page or by hand |
 | `icons/` | your own icons | edit mode or by hand |
@@ -97,7 +97,7 @@ Python 3.12+ with uv. FastAPI serves the pages and the push API. Jinja2 renders 
 
 - A Docker host.
 - A reverse proxy on your LAN or VPN.
-- Optional: SearXNG, sist2, Komodo, Uptime Kuma, a YAML inventory in git.
+- Optional: SearXNG, sist2, Komodo, Uptime Kuma, an inventory of your own, translated into Jikidō's format.
 
 ## Development
 

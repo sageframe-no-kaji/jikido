@@ -48,4 +48,4 @@ repos:
         language: system
         # test_sweep.py holds the sweep's own example addresses.
         exclude: ^tests/test_sweep\.py$
-        files: ^(README\.md|docs/|defaults/|src/|tests/|scripts/|Dockerfile|compose\.yaml|\.env\.example)
+        files: ^(README\.md|docs/|defaults/|examples/|src/|tests/|scripts/|Dockerfile|compose\.yaml|\.env\.example)

@@ -1,0 +1,7 @@
+# An example services.yaml in Jikidō's inventory format (docs/inventory.md).
+# Pushed to POST /push/inventory/services. Undocumented fields are refused.
+services:
+  wiki: {name: wiki, host: cellar, status: active, container: wiki}
+  music: {name: music, host: attic, status: active, container: music}   # on a host page.yaml declares
+  backup: {host: cellar, status: active, launcher: false}               # no name: watched through its host
+  blog: {name: blog, host: cellar, status: retired}                     # not active: neither opened nor checked

@@ -126,7 +126,7 @@ Every source becomes one current state per subject (a service, a host, a reporte
 
 | Kind | Carries | Used for |
 |---|---|---|
-| `inventory` | every `*.yaml` in your inventory directory, nothing else | the items on the page, the checker's targets; all files validated |
+| `inventory` | `services`, `hosts` or `devices`, in Jikidō's own format ([inventory](inventory.md)); any other file or field is refused | the items on the page, the checker's targets |
 | `report` | a report document | yellow and red, report panes, generated list items |
 | `pages` | a set of static HTML pages with their paths | served read-only under `/docs/`, links intact |
 
@@ -146,7 +146,8 @@ data/
   tasks.md             lists, one per ## section                      — page + hand
   messages.txt         daily messages                                 — page + hand
   icons/               your own icons, SVG or PNG                     — page + hand
-  inventory/           last good pushed inventory                     — intake only
+  inventory/           last good services.yaml, hosts.yaml and
+                       devices.yaml                                   — intake only
   reports/<name>.json  last good report per reporter, time received   — intake only
   docs/                pushed static pages                            — intake only
 ```
@@ -156,12 +157,20 @@ Jikidō writes nowhere else. Secrets (edit password, push token, Komodo and Kuma
 
 ### Inventory and page
 
-The inventory says what a service is: host, port, container, whether to check it, whether it has
-a UI. `page.yaml` says how it appears: which pane, what order, which icon, what note. Groups exist
-only on the page. Bookmarks are not inventory and live in `page.yaml`.
+Jikidō owns both formats and publishes them: [`page.yaml`](page.md) and the
+[inventory](inventory.md). Each takes only the fields Jikidō acts on and refuses anything else,
+so a change in what feeds it fails at the push and is never quietly misread. Whatever records you
+keep, a script on your side translates them into the inventory format before the push; Jikidō
+never learns their shape. `examples/` in the repository holds a page and an inventory in both.
 
-`page.yaml` can also define services directly, with a URL and an optional check, for someone with
-no inventory to push.
+The inventory says what a service is: its host, its name, its container, whether to check it,
+whether it opens. It lists the hosts to ping and the devices on the network. `page.yaml` says how
+things appear: which pane, what order, which icon, what note. Groups exist only on the page.
+Bookmarks are not inventory and live in `page.yaml`.
+
+`page.yaml` stands alone. It can define services, with a URL and an optional check, and the hosts
+they run on, with their addresses, for someone with no inventory to push. A host down turns its
+services red whichever file declared them.
 
 ### A report
 

@@ -1,58 +1,87 @@
-"""The inventory schemas: what a valid file is, and how a refusal names the row."""
+"""The inventory format: three strict files, what is valid, and how a refusal names the row."""
 
 import pytest
 
-from jikido.inventory import InventoryError, entry_count, validate
+from jikido.inventory import DevicesFile, InventoryError, entry_count, validate
 
 SERVICES = """
 services:
-  paperless: {host: alpha, status: active, port: 8000, container: paperless, name: paperless}
-  router: {host: beta, status: active, check: false, launcher: false, group: legacy}
+  paperless: {host: alpha, status: active, container: paperless, name: paperless}
+  router: {host: beta, status: active, check: false, launcher: false}
 """
 HOSTS = """
 hosts:
-  alpha: {network: {ip_lan: 192.0.2.10, ip_tailscale: null}, role: docker, summary: a host}
+  alpha: {addresses: [192.0.2.10, 198.51.100.10]}
+  retired: {status: stopped}
 """
-DEVICES = "devices:\n  ap: {status: active, vlan: INFRA, ip: 192.0.2.20, label: AP}\n"
-IOT = "iot:\n  bulb: {status: active, vlan: IOT, type: light}\n"
-NETWORKS = "vlans:\n  infra: {id: 10, subnet: 192.0.2.0/24, ranges: [{start: 1, end: 9}]}\n"
+DEVICES = """
+devices:
+  ap: {title: Hall AP, status: active, address: 192.0.2.20, kind: access point}
+  Garage Sensor: {where: garage shelf, url: sensor.example.net}
+"""
 
 
 @pytest.mark.parametrize(
     ("name", "text", "rows"),
-    [
-        ("services", SERVICES, 2),
-        ("hosts", HOSTS, 1),
-        ("devices", DEVICES, 1),
-        ("iot", IOT, 1),
-        ("networks", NETWORKS, 1),
-    ],
+    [("services", SERVICES, 2), ("hosts", HOSTS, 2), ("devices", DEVICES, 2)],
 )
 def test_valid_files(name: str, text: str, rows: int) -> None:
     assert entry_count(validate(name, text)) == rows
 
 
-def test_service_defaults_and_unknown_fields_kept() -> None:
-    model = validate("services", SERVICES)
-    router = model.model_dump()["services"]["router"]
-    assert router["check"] is False
-    assert router["group"] == "legacy"
-    assert model.model_dump()["services"]["paperless"]["tunnel"] is False
+def test_defaults() -> None:
+    router = validate("services", SERVICES).model_dump()["services"]["router"]
+    assert router["check"] is False and router["launcher"] is False
+    paperless = validate("services", SERVICES).model_dump()["services"]["paperless"]
+    assert paperless["check"] is True and paperless["launcher"] is True
+    retired = validate("hosts", HOSTS).model_dump()["hosts"]["retired"]
+    assert retired == {"addresses": [], "status": "stopped", "check": True}
 
 
-def test_refusal_names_the_row_and_field() -> None:
-    with pytest.raises(InventoryError, match=r"services\.paperless\.port"):
-        validate("services", "services:\n  paperless: {host: a, status: active, port: http}\n")
+def test_device_fields() -> None:
+    model = validate("devices", DEVICES)
+    assert isinstance(model, DevicesFile)
+    assert model.devices["ap"].title == "Hall AP"
+    assert model.devices["Garage Sensor"].title is None  # the key stands in
+    assert model.devices["Garage Sensor"].url == "https://sensor.example.net"
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "named"),
+    [
+        ("services", "services:\n  wiki: {host: a, status: active, port: 80}\n", r"wiki\.port"),
+        ("services", "services:\n  wiki: {host: a, status: active, tunnel: true}\n", "tunnel"),
+        ("services", "services:\n  wiki: {host: a, status: active, notes: x}\n", "notes"),
+        ("hosts", "hosts:\n  alpha: {network: {ip_lan: 192.0.2.1}}\n", r"alpha\.network"),
+        ("devices", "devices:\n  ap: {vlan: INFRA}\n", r"ap\.vlan"),
+        ("devices", "devices:\n  ap: {check: true}\n", r"ap\.check"),
+        ("hosts", "hosts: {}\nvlans: {}\n", r"\bvlans\b"),
+    ],
+)
+def test_undocumented_fields_refused(name: str, text: str, named: str) -> None:
+    with pytest.raises(InventoryError, match=named):
+        validate(name, text)
+
+
+def test_refusal_names_the_file_row_and_field() -> None:
+    with pytest.raises(InventoryError, match=r"^services\.yaml: services\.paperless\.check"):
+        validate("services", "services:\n  paperless: {host: a, status: active, check: maybe}\n")
 
 
 def test_missing_required_field_is_named() -> None:
-    with pytest.raises(InventoryError, match=r"hosts\.alpha\.network"):
-        validate("hosts", "hosts:\n  alpha: {role: docker}\n")
+    with pytest.raises(InventoryError, match=r"services\.alpha\.host"):
+        validate("services", "services:\n  alpha: {status: active}\n")
 
 
-def test_unknown_file() -> None:
-    with pytest.raises(InventoryError, match="unknown inventory file"):
-        validate("secrets", "a: 1")
+def test_device_url_refuses_script_schemes() -> None:
+    with pytest.raises(InventoryError, match="refused URL scheme"):
+        validate("devices", "devices:\n  ap: {url: 'javascript:alert(1)'}\n")
+
+
+@pytest.mark.parametrize("name", ["iot", "networks", "secrets"])
+def test_other_files_refused_naming_the_three(name: str) -> None:
+    with pytest.raises(InventoryError, match="Jikidō takes devices, hosts, services"):
+        validate(name, "a: 1")
 
 
 def test_not_yaml() -> None:
