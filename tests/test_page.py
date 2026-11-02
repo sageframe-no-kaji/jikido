@@ -105,9 +105,11 @@ def test_store_unreadable(tmp_path: Path) -> None:
 
 
 def test_widgets() -> None:
-    assert Page().widgets.sides == {"left": ["act-now"], "right": []}
+    assert Page().widgets.sides == {"left": ["act-now", "maintenance"], "right": ["reports"]}
     moved = parse("widgets: {right: [act-now]}\n").widgets
-    assert moved.sides == {"left": [], "right": ["act-now"]}
+    assert moved.sides == {"left": ["maintenance"], "right": ["act-now", "reports"]}
+    named = parse("widgets: {left: [report:backups], right: [maintenance]}\n").widgets
+    assert named.sides == {"left": ["act-now", "report:backups"], "right": ["maintenance"]}
 
 
 @pytest.mark.parametrize(
@@ -115,6 +117,7 @@ def test_widgets() -> None:
     [
         ("widgets: {left: [act-now], right: [act-now]}\n", "placed more than once: act-now"),
         ("widgets: {left: [clock]}\n", "widgets.left.0"),
+        ("widgets: {left: [reports], right: [report:backups]}\n", "not both"),
         ("widgets: {top: []}\n", "widgets.top"),
     ],
 )

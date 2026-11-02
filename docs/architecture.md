@@ -3,6 +3,9 @@
 How Jikidō is built, for someone deciding whether to run it or contribute to it. The README says
 what it does; this says how the parts fit.
 
+The page, editing, intake, checker and pushed reports are built. Lists, Komodo, Kuma and
+generated items follow v1.0. The first release goes through live acceptance after reports.
+
 ---
 
 ## The shape
@@ -97,7 +100,7 @@ Every source becomes one current state per subject (a service, a host, a reporte
 
 | State | Shows as |
 |---|---|
-| ok | nothing |
+| ok | a grey dot on a watched item; no status widget |
 | yellow | yellow name, line in the maintenance pane |
 | red | red name, line in the act-now pane |
 
@@ -114,6 +117,10 @@ Every source becomes one current state per subject (a service, a host, a reporte
   red. Kuma down is red; Kuma monitors covered by a direct reporter can be skipped so nothing
   appears twice.
 - **Silence.** A reporter that misses twice its declared interval turns yellow.
+- **Reports without checker targets.** Reported services and hosts participate even with
+  their checks disabled. Other namespaced subjects appear without launcher tiles. Each
+  rendering snapshots the checker and layers the saved reports over it, keeping collection
+  separate from rendering. The [report contract](reports.md) specifies validation and timing.
 - **What to do.** Jikidō does not diagnose. The action line comes from the reporter's own action,
   else a note you wrote on the item, else a where-to-look line built from the host, container and
   a link to it in Komodo or Dozzle.
@@ -168,9 +175,16 @@ no inventory to push.
 | Field | Meaning |
 |---|---|
 | reporter | who sent it |
-| expected every | how often the next one should arrive |
+| expected_every | positive integer seconds until the next report is expected |
 | entries | each: **subject** (service or host name), **state** (ok / warn / fail), **problem**, **action**, optional **link** |
 | received | set by Jikidō |
+
+The push contains `reporter`, `expected_every`, `entries` and an optional `title`.
+Receipt and condition times live in a server-owned envelope on disk. An unchanged state
+and problem retain since across pushes and restart; a changed condition starts it again.
+Reporter silence adds yellow without clearing a last known failure. Checker since remains
+in memory and starts again after restart. Reports replace their whole current set rather
+than append events.
 
 ### `tasks.md`
 

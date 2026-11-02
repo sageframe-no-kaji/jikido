@@ -52,15 +52,16 @@ function bar() {
         if (event.key.length !== 1 || document.body.classList.contains("editing")) return;
         const target = event.target;
         if (target.closest && target.closest("input, textarea, select, [contenteditable]")) return;
+        if (event.key === " " && target.closest && target.closest("a[href], button, summary")) return;
         this.$refs.input.focus();
       });
       // Outside edit mode the bar keeps the focus: on load (Safari ignores autofocus), and
-      // whenever a click takes it anywhere but another field, a dialog or the menu.
+      // whenever a click takes it anywhere but an interactive control or the menu.
       const input = this.$refs.input;
       const keep = () => {
         if (document.body.classList.contains("editing")) return;
         const active = document.activeElement;
-        if (active && active.closest("input, textarea, select, dialog, details, [contenteditable]")) {
+        if (active && active.closest("a[href], button, input, textarea, select, dialog, details, [contenteditable], [tabindex]")) {
           return;
         }
         input.focus({ preventScroll: true });

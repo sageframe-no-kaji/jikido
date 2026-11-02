@@ -1,3 +1,3 @@
 <aside class="side {{ side }}" id="side-{{ side }}" hx-get="/partials/side/{{ side }}" hx-trigger="every 30s">
-  {% with widgets = sides[side].widgets, act_now = sides[side].act_now %}{% include "_side.html" %}{% endwith %}
+  {% with widgets = sides[side].widgets, act_now = sides[side].act_now, maintenance = sides[side].maintenance, report_widgets = sides[side].report_widgets %}{% include "_side.html" %}{% endwith %}
 </aside>

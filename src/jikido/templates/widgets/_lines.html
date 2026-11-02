@@ -1,0 +1,7 @@
+<ul>
+  {% for line, since in lines %}
+  <li><span class="what">{{ line.title }}</span> {{ line.problem }} since {{ since }}
+    {% if line.where or line.link %}<span class="where">{% if line.link %}<a href="{{ line.link }}">{{ line.where or 'Open details' }}</a>{% else %}{{ line.where }}{% endif %}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>

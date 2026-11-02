@@ -4,7 +4,7 @@
 
 > Jikidō is a start page for a homelab. The page opens with the cursor in a search bar: type a few letters and press Return to open a service or bookmark, or type anything else to search your SearXNG. Below the bar are your services in groups you arrange, and your task lists. Jikidō checks every service and host, reads Komodo and Uptime Kuma if you run them, and accepts reports from scripts on other machines. When everything is fine it shows nothing about status. When something needs maintenance its name turns yellow. When something is down its name turns red, and a pane at the top says what is wrong and what to do.
 
-**Status:** In development as of October 2026. The architecture is committed and the scaffold is deployed. The intake, the page and the bar work; the build continues with edit mode.
+**Status:** In development as of November 2026. The intake, page, bar, password-protected editing, icons, checker and pushed reports are built. Live report verification and v1.0 acceptance are next; lists and readers follow v1.0.
 
 ## What Jikidō does
 
@@ -13,11 +13,11 @@
 - **Groups.** Services and bookmarks in groups you pick by checkbox. Each item shows an icon and its host in lighter text.
 - **Panes on a grid.** Groups, lists and report panes sit in fixed columns. Edit mode adds, removes and drags them. Outside edit mode nothing moves.
 - **Icons.** Material Design Icons, bundled, and your own SVG or PNG files. A picker searches both.
-- **Three states.** Ok shows nothing. Yellow is maintenance: a pending reboot, stale updates, a reporter gone silent; listed in a maintenance pane. Red is act now: the name turns red in place, and a box beside the grid says what is wrong, since when, and what to do. There is no green.
+- **Three states.** A watched item has a grey dot when ok. Yellow is maintenance: a pending reboot, stale updates, a reporter gone silent; listed in a maintenance pane. Red is act now: the dot and name turn red in place, and a box beside the grid says what is wrong, since when, and what to do. There is no green.
 - **Host down.** Every service on an unreachable host turns red; the act-now pane shows one line for the host.
 - **Checker.** Built in. Requests every checked service through your reverse proxy and pings every host, every 30 seconds or less.
 - **Komodo and Kuma.** Optional. The Komodo reader adds container and stack state (exited, restarting, unhealthy). The Kuma reader shows Uptime Kuma monitors.
-- **Reports.** Any machine can push a report with one `curl` call: subject, ok / warn / fail, problem, action. A reporter that misses twice its declared interval turns yellow.
+- **Reports.** Any machine can push a report with one `curl` call: subject, ok / warn / fail, problem, action and an optional link. Reports survive restart. A reporter that misses twice its declared interval turns yellow. The [report contract](docs/reports.md) names the fields and limits.
 - **Lists.** `tasks.md`, a markdown checklist. Each `##` section is a list pane. Add, tick, edit, delete and reorder on the page or in any editor. A page write is refused if the file changed since the page read it. Once a day, daily items reset, ticked items clear, unticked items carry over. Reporters can add read-only items, shown in a different tone.
 - **New services.** A pane lists inventory services not yet placed, and running Komodo stacks with no inventory entry. Place or dismiss each. Absent when nothing is waiting.
 - **Pages.** Push a set of static HTML pages and Jikidō serves them under `/docs/` with their relative links intact.
@@ -65,7 +65,7 @@ Jikidō reads an inventory of YAML files pushed to it from a git repository:
 | `hosts.yaml` | one row per host: name, addresses | pings, host labels |
 | `devices.yaml`, `iot.yaml`, `networks.yaml` | everything else on the network | validated and stored |
 
-A git hook sends every `*.yaml` in the inventory directory after a commit that touches it; the same command runs by hand. Nothing else in that directory is sent. A sample inventory in this repository shows the format. Services can also be defined directly in `page.yaml` for anyone without an inventory.
+A git hook sends every `*.yaml` in the inventory directory after a commit that touches it; the same command runs by hand. Nothing else in that directory is sent. Services can also be defined directly in `page.yaml` for anyone without an inventory.
 
 ## Tech stack
 
@@ -75,9 +75,9 @@ Python 3.12+ with uv. FastAPI serves the pages and the push API. Jinja2 renders 
 
 | | |
 |---|---|
-| Now | The page: header, weather, daily message, groups in `page.yaml` ([format](docs/page.md)), the bar and `?q=`. Edit mode behind a password: drag groups and items, add items and links, edit titles, icons, the header and the messages, place or dismiss new inventory services. Inventory and page sets pushed in and served. |
-| Next | The lists. |
-| Later | Checker and act-now. Reports. Komodo and Kuma readers. v1.0, then public release. |
+| Now | Header, weather, configurable message rotation, groups in `page.yaml` ([format](docs/page.md)), the bar and `?q=`. Password-protected editing, drag and drop, links, icons and new inventory services. Inventory and page sets pushed in and served. The checker checks services and hosts every 15 seconds, confirms failures with a second attempt, and shows grey dots or red names with act-now in a side column. Host failures collapse into one act-now line. Validated reports persist across restart, detect silence, carry actions and links, and appear in maintenance and report widgets even without checker targets. |
+| Next | Live report verification, then v1.0 acceptance. |
+| Later | Lists, Komodo and Kuma readers, generated items, then public release. |
 
 ## Installation
 
@@ -87,7 +87,7 @@ Python 3.12+ with uv. FastAPI serves the pages and the push API. Jinja2 renders 
 
 | File | Holds | Edited by |
 |---|---|---|
-| `page.yaml` | header settings, panes and order, groups, icons, bookmarks, dismissed items | edit mode or by hand |
+| `page.yaml` | header settings, groups and order, widget columns, icons, bookmarks, notes, dismissed items | edit mode or by hand |
 | `tasks.md` | lists, one per `##` section | the page or by hand |
 | `messages.txt` | daily messages, separated by `---` | the page or by hand |
 | `icons/` | your own icons | edit mode or by hand |
@@ -112,7 +112,7 @@ ruff, mypy strict and pytest with a 90% coverage floor run as pre-commit hooks. 
 
 ## Privacy
 
-No telemetry, accounts or analytics. The only request Jikidō makes outside your network is the weather lookup to Open-Meteo. It never writes to your inventory, Komodo or Kuma.
+No telemetry, accounts or analytics. Weather uses Open-Meteo. The checker requests the service URLs you configure, including public URLs. Jikidō never writes to your inventory, Komodo or Kuma.
 
 ## Credits
 

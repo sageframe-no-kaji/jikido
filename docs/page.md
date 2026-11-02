@@ -35,8 +35,8 @@ columns:                        # the grid: a list of columns, each a list of pa
     items: [printer]
 
 widgets:                        # the columns beside the grid, top to bottom
-  left: [act-now]               # the default
-  right: []
+  left: [act-now, maintenance]  # the defaults
+  right: [reports]             # or report:<reporter> for an individual report
 
 bookmarks:                      # anything that is not a service
   vine: {title: Amazon Vine, url: https://www.example.com/vine}
@@ -111,9 +111,21 @@ between the header and the grid and the right's below the grid.
 | Widget | Shows | Quiet when |
 |---|---|---|
 | `act-now` | every red item and host: what is wrong, since when, where to look | nothing is red |
+| `maintenance` | yellow subjects and reporters that have gone silent | nothing is yellow |
+| `reports` | one widget per report with a problem or silence warning | every report is current and ok |
+| `report:<reporter>` | just the named reporter | that report is absent, or current and ok |
 
 Act-now cannot be hidden: when neither side names it, it heads the left. A widget named twice is
-refused.
+refused. Maintenance defaults to the left unless placed elsewhere. When no report widget is
+named, `reports` defaults to the right. Naming `report:<reporter>` replaces that automatic
+set with your selection; unselected failures still appear in act-now or maintenance.
+Choose `reports` or individual `report:<reporter>` widgets; combining them is refused
+so a report is not shown twice.
+
+[Pushed reports](reports.md) also colour service and host names when the checker is off.
+A host warning colours its services yellow; a host failure turns them red and collapses
+their act-now lines. Arbitrary report subjects remain visible without launcher entries.
+Reporter actions and links take precedence over an item's note at the winning severity.
 
 ## New services
 

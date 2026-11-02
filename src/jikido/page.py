@@ -120,7 +120,15 @@ class Group(Strict):
     items: list[str] = []
 
 
-Widget = Literal["act-now"]
+def widget_name(value: str) -> str:
+    if value in {"act-now", "maintenance", "reports"}:
+        return value
+    if value.startswith("report:") and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", value[7:]):
+        return value
+    raise ValueError("widget is act-now, maintenance, reports or report:<reporter>")
+
+
+Widget = Annotated[str, AfterValidator(widget_name)]
 
 
 class Widgets(Strict):
@@ -136,14 +144,21 @@ class Widgets(Strict):
         twice = sorted({widget for widget in placed if placed.count(widget) > 1})
         if twice:
             raise ValueError(f"placed more than once: {', '.join(twice)}")
+        if "reports" in placed and any(widget.startswith("report:") for widget in placed):
+            raise ValueError("place reports or individual report widgets, not both")
         return self
 
     @property
     def sides(self) -> dict[str, list[str]]:
         left: list[str] = list(self.left)
+        right: list[str] = list(self.right)
         if "act-now" not in self.left + self.right:
             left.insert(0, "act-now")
-        return {"left": left, "right": list(self.right)}
+        if "maintenance" not in self.left + self.right:
+            left.append("maintenance")
+        if not any(widget == "reports" or widget.startswith("report:") for widget in left + right):
+            right.append("reports")
+        return {"left": left, "right": right}
 
 
 class Page(Strict):

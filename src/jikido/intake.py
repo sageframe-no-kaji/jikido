@@ -6,12 +6,15 @@ in place and says why.
 
 import re
 import secrets
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import ValidationError
 
 from jikido.config import Settings
 from jikido.inventory import InventoryError, entry_count, validate
+from jikido.reports import MAX_REPORT_BYTES, Report, ReportStore
 from jikido.storage import PagesError, store_pages, write_atomic
 
 MAX_INVENTORY_BYTES = 5 * 1024 * 1024
@@ -31,9 +34,11 @@ def make_router(settings: Settings) -> APIRouter:
     router = APIRouter(prefix="/push", dependencies=[Depends(require_token)])
 
     async def read_body(request: Request, limit: int) -> bytes:
-        body = await request.body()
-        if len(body) > limit:
-            raise HTTPException(413, f"larger than {limit} bytes")
+        body = b""
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > limit:
+                raise HTTPException(413, f"larger than {limit} bytes")
+            body += chunk
         if not body:
             raise HTTPException(400, "empty body")
         return body
@@ -49,6 +54,26 @@ def make_router(settings: Settings) -> APIRouter:
             raise HTTPException(422, str(exc)) from exc
         write_atomic(settings.data_dir / "inventory" / f"{name}.yaml", body)
         return {"stored": f"{name}.yaml", "entries": entry_count(model)}
+
+    @router.post("/report/{name}")
+    async def push_report(name: str, request: Request) -> dict[str, object]:
+        body = await read_body(request, MAX_REPORT_BYTES)
+        try:
+            report = Report.model_validate_json(body)
+        except ValidationError as exc:
+            problems = "; ".join(
+                f"{'.'.join(str(part) for part in err['loc'])}: {err['msg']}"
+                for err in exc.errors()
+            )
+            raise HTTPException(422, problems) from exc
+        if name != report.reporter:
+            raise HTTPException(422, "reporter must match the name in the push URL")
+        saved = ReportStore(settings.data_dir).save(report, datetime.now(UTC))
+        return {
+            "stored": f"{name}.json",
+            "entries": len(report.entries),
+            "received": saved.received.isoformat(),
+        }
 
     @router.post("/pages/{name}")
     async def push_pages(name: str, request: Request) -> dict[str, object]:
