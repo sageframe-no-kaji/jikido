@@ -84,7 +84,26 @@ def test_with_the_inventory_it_renders(settings: Settings) -> None:
     assert "3 services on it" in left  # an inventory service on a page-declared host collapses too
 
 
-@pytest.mark.parametrize("name", ["page.yaml", "inventory/hosts.yaml"])
+def test_the_devices_page_and_the_bar(settings: Settings) -> None:
+    alone = dataset(settings.data_dir / "alone", with_inventory=False)
+    assert alone.get("/devices").status_code == 404
+    assert 'href="/devices"' not in alone.get("/").text
+
+    client = dataset(settings.data_dir / "full", with_inventory=True)
+    page = client.get("/devices").text
+    rows = page.split("<tbody>")[1].split("<tr")[1:]
+    # by where: garage, hallway, kitchen
+    assert ["Garage sensor" in rows[0], "Hall access point" in rows[1]] == [True, True]
+    assert "Kitchen Bulb" in rows[2] and 'class="status">replacing<' in rows[2]
+    assert '<a href="http://192.0.2.60">Hall access point</a>' in page
+    assert 'href="/devices"' in client.get("/").text
+    found = client.get("/", params={"q": "@hall"}, follow_redirects=False)
+    assert found.status_code == 302 and found.headers["location"] == "http://192.0.2.60"
+    garage = client.get("/", params={"q": "@garage"}, follow_redirects=False)
+    assert garage.status_code == 200 and 'data-query="@garage"' in garage.text
+
+
+@pytest.mark.parametrize("name", ["page.yaml", "inventory/hosts.yaml", "inventory/devices.yaml"])
 def test_examples_use_documentation_addresses(name: str) -> None:
     text = (EXAMPLES / name).read_text(encoding="utf-8")
     for line in text.splitlines():

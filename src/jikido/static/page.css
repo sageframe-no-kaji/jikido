@@ -280,3 +280,17 @@ img.icon { object-fit: contain; padding: 0.15rem; }
   font-size: 0.65rem; font-weight: 700; line-height: 1rem; text-align: center;
   color: var(--lift); background: var(--accent); border-radius: 0.5rem;
 }
+
+/* The devices page: one read-only table, sorted by where */
+.devices h1 { margin: 0.5rem 0 1.25rem; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; color: var(--accent); }
+.devices .back { font-size: 0.9rem; color: var(--accent); }
+.devices .back a:hover { color: var(--ink); }
+.devices .table { overflow-x: auto; }
+.devices table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.devices th { padding: 0.4rem 0.6rem; text-align: left; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--accent); border-bottom: 1px solid var(--rule); }
+.devices td { padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.devices td a { text-decoration: underline; text-decoration-color: var(--rule); }
+.devices .address { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.devices .inactive td { color: var(--accent); }
+.devices .status { margin-left: 0.4rem; font-size: 0.8em; color: var(--yellow-ink); }
+.results a:not([href]) { cursor: pointer; }

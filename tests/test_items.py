@@ -1,11 +1,20 @@
-"""Items: launch URLs from the inventory, page entries, and the grid resolved against both."""
+"""Items: launch URLs from the inventory, page entries, the grid resolved against both, and
+devices as the bar and the devices page show them."""
 
 from pathlib import Path
 
 import pytest
 
-from jikido.inventory import Host, Service
-from jikido.items import build, launch_url, load_all_hosts, load_hosts, load_services
+from jikido.inventory import Device, Host, Service
+from jikido.items import (
+    build,
+    device_entries,
+    launch_url,
+    load_all_hosts,
+    load_devices,
+    load_hosts,
+    load_services,
+)
 from jikido.page import Links, parse
 
 LINKS = Links(domain="example.net")
@@ -167,3 +176,33 @@ def test_a_stale_hosts_file_shows_a_notice(tmp_path: Path) -> None:
     inventory.mkdir()
     (inventory / "hosts.yaml").write_text("hosts:\n  box: {network: {ip_lan: 192.0.2.1}}\n")
     assert "hosts.box.network" in load_all_hosts(tmp_path, parse(""))[1][0]
+
+
+def test_load_devices(tmp_path: Path) -> None:
+    assert load_devices(tmp_path) == ({}, [])
+    inventory = tmp_path / "inventory"
+    inventory.mkdir()
+    (inventory / "devices.yaml").write_text("devices:\n  lamp: {kind: bulb}\n")
+    devices, notices = load_devices(tmp_path)
+    assert devices["lamp"].kind == "bulb" and notices == []
+    (inventory / "devices.yaml").write_text("devices:\n  lamp: {room: Office}\n")
+    devices, notices = load_devices(tmp_path)
+    assert devices == {} and "devices.lamp.room" in notices[0]
+
+
+def test_device_entries() -> None:
+    entries = device_entries(
+        {
+            "z-lamp": Device(kind="bulb", where="office"),
+            "ap": Device(title="Hall AP", kind="access point", where="Hall", address="192.0.2.5"),
+            "phone": Device(kind="personal"),
+            "a-lamp": Device(title="lamp", where="Office", status="replacing"),
+        }
+    )
+    # by where (none last), then title, then key
+    assert [e.key for e in entries] == ["ap", "a-lamp", "z-lamp", "phone"]
+    ap, old, lamp, phone = entries
+    assert ap.title == "Hall AP" and ap.line == "access point · Hall · 192.0.2.5"
+    assert lamp.title == "z-lamp" and lamp.line == "bulb · office"
+    assert phone.line == "personal" and phone.where is None
+    assert ap.active and lamp.active and not old.active

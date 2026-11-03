@@ -39,12 +39,13 @@
     </div>
     <dialog id="editor-dialog" class="editor-dialog"></dialog>
     {% endif %}
-    {% if infra_pages %}
+    {% if infra_pages or has_devices %}
     <details class="menu">
       <summary class="corner-button" aria-label="Infra pages" title="Infra pages">
         <span class="mdi mdi-menu" aria-hidden="true"></span>
       </summary>
       <div class="menu-list">
+        {% if has_devices %}<ul><li><a href="/devices">Devices</a></li></ul>{% endif %}
         {% for set_name, entries in infra_pages %}
         <p class="menu-set">{{ set_name }}</p>
         <ul>
@@ -59,15 +60,15 @@
     <form class="bar{% if query %} open{% endif %}" x-data="bar" :class="{ open: q }"
           data-query="{{ query }}" data-search="{{ search }}"
           @submit.prevent="go()" autocomplete="off">
-      <input type="text" name="q" x-ref="input" x-model="q" @input="selected = 0" autofocus
+      <input type="text" name="q" x-ref="input" x-model="q" @input="selected = 0; copied = null" autofocus
              aria-label="Open or search"
              @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"
              @keydown.escape="q = ''" value="{{ query }}">
       <ol class="results" x-show="results.length" x-cloak>
         <template x-for="(item, index) in results" :key="item.key">
           <li :class="{ selected: index === selected }">
-            <a :href="item.url"><span x-text="item.title"></span>
-              <span class="host" x-text="item.host || ''"></span></a>
+            <a :href="item.url" @click="choose(item, $event)"><span x-text="item.title"></span>
+              <span class="host" x-text="detail(item)"></span></a>
           </li>
         </template>
       </ol>

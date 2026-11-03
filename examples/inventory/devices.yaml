@@ -1,5 +1,5 @@
 # An example devices.yaml in Jikidō's inventory format (docs/inventory.md).
-# Stored and validated; the bar finds devices from a later release.
+# Listed on the devices page (/devices) and found in the bar after @, as in @hall.
 devices:
   hall-ap:
     title: Hall access point

@@ -3,9 +3,8 @@
 How Jikidō is built, for someone deciding whether to run it or contribute to it. The README says
 what it does; this says how the parts fit.
 
-The page, editing, intake, checker, pushed reports and Jikidō's own inventory format are built.
-Devices in the bar, the lists and generated items come before v1.0; the Komodo and Kuma readers
-follow it.
+The page, editing, intake, checker, pushed reports, Jikidō's own inventory format and devices
+are built. The lists and generated items come before v1.0; the Komodo and Kuma readers follow it.
 
 ---
 
@@ -52,8 +51,11 @@ Matching is fixed: exact name, then name prefix, then substring, ties alphabetic
 ranking by use. Enter opens the top match before you look at it, so the top match must not drift.
 
 No match sends the text to SearXNG. Input beginning with `!` skips matching and goes to SearXNG
-directly, so its bangs work. The page also accepts `?q=<text>` and runs the same rule, which lets
-a browser's address bar use Jikidō as its search engine.
+directly, so its bangs work. Input beginning with `@` asks for a device instead: only devices
+match, by title and then by kind or where. Enter opens a device's URL, or copies its address when
+it has none. Without `@` no device appears, so devices never move a top match. The page also
+accepts `?q=<text>` and runs the same rule, which lets a browser's address bar use Jikidō as its
+search engine.
 
 ### The page
 
@@ -77,6 +79,8 @@ a browser's address bar use Jikidō as its search engine.
 
 - **Colour on items.** Red and yellow colour the item's name in place. Nothing moves or animates.
   No green.
+- **The menu.** Your pushed page sets, and a devices page: one table of the inventory's devices,
+  sorted by where, present only when there are devices.
 - **Edit mode.** A toggle. Drag, add and remove panes, pick group members by checkbox, choose
   icons, edit bookmarks, header settings and messages.
 - **New services.** Each entry can be placed in a group or dismissed. Dismissals are stored by a
@@ -134,7 +138,7 @@ Every source becomes one current state per subject (a service, a host, a reporte
 
 | Kind | Carries | Used for |
 |---|---|---|
-| `inventory` | `services`, `hosts` or `devices`, in Jikidō's own format ([inventory](inventory.md)); any other file or field is refused | the items on the page, the checker's targets |
+| `inventory` | `services`, `hosts` or `devices`, in Jikidō's own format ([inventory](inventory.md)); any other file or field is refused | the items on the page, the checker's targets, the devices page and `@` |
 | `report` | a report document | yellow and red, report panes, generated list items |
 | `pages` | a set of static HTML pages with their paths | served read-only under `/docs/`, links intact |
 

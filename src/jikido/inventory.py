@@ -30,7 +30,7 @@ class Host(Strict):
 
 
 class Device(Strict):
-    """Anything else on the network. Stored now; the bar reads devices from ho-06.6."""
+    """Anything else on the network, listed on the devices page and found in the bar under `@`."""
 
     title: str | None = None
     status: str | None = None

@@ -11,6 +11,14 @@
     {"key": "a-dup", "title": "twin", "url": "https://a.example.net", "host": null},
     {"key": "mqtt", "title": "mqtt", "url": null, "host": "box"}
   ],
+  "devices": [
+    {"key": "hall-ap", "title": "Hall access point", "url": "http://192.0.2.60", "address": "192.0.2.60", "kind": "access point", "where": "Hallway, Downstairs", "status": "active", "line": "access point · Hallway, Downstairs · 192.0.2.60"},
+    {"key": "attic-ap", "title": "Attic access point", "url": null, "address": "192.0.2.61", "kind": "access point", "where": "Office, Attic", "status": null, "line": "access point · Office, Attic · 192.0.2.61"},
+    {"key": "desk-lamp", "title": "Desk lamp", "url": null, "address": null, "kind": "bulb", "where": "Office, Attic", "status": "active", "line": "bulb · Office, Attic"},
+    {"key": "printer", "title": "Printer", "url": null, "address": "192.0.2.70", "kind": "printer", "where": "Office, Attic", "status": null, "line": "printer · Office, Attic · 192.0.2.70"},
+    {"key": "printer-old", "title": "Printer", "url": null, "address": "192.0.2.71", "kind": "printer", "where": "Basement", "status": "replacing", "line": "printer · Basement · 192.0.2.71"},
+    {"key": "paper-shredder", "title": "Paper shredder", "url": null, "address": null, "kind": "outlet", "where": "Office, Attic", "status": null, "line": "outlet · Office, Attic"}
+  ],
   "cases": [
     {"query": "ama", "rank": ["vine"], "resolve": "https://www.example.com/vine"},
     {"query": "AMA", "rank": ["vine"], "resolve": "https://www.example.com/vine"},
@@ -25,6 +33,15 @@
     {"query": "!sist falcon", "rank": [], "resolve": "https://search.example.net/search?q=%21sist+falcon"},
     {"query": "it's (a) test*", "rank": [], "resolve": "https://search.example.net/search?q=it%27s+%28a%29+test%2A"},
     {"query": "", "rank": [], "resolve": null},
-    {"query": "   ", "rank": [], "resolve": null}
+    {"query": "   ", "rank": [], "resolve": null},
+    {"query": "@printer", "rank": ["printer"], "resolve": null},
+    {"query": "@ hall", "rank": ["hall-ap"], "resolve": "http://192.0.2.60"},
+    {"query": "@access", "rank": ["attic-ap", "hall-ap"], "resolve": null},
+    {"query": "@attic", "rank": ["attic-ap", "desk-lamp", "paper-shredder", "printer"], "resolve": null},
+    {"query": "@PAP", "rank": ["paper-shredder"], "resolve": null},
+    {"query": "@bulb", "rank": ["desk-lamp"], "resolve": null},
+    {"query": "@", "rank": [], "resolve": null},
+    {"query": "@nothing like it", "rank": [], "resolve": null},
+    {"query": "paper", "rank": ["paperless", "paperless-ai"], "resolve": "https://paperless.example.net"}
   ]
 }

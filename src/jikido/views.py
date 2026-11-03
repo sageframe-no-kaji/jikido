@@ -1,5 +1,5 @@
-"""The page: the full page at `/`, its refreshed regions as partials, the dataset's icons,
-and the page's writes to page.yaml behind the edit session.
+"""The page: the full page at `/`, its refreshed regions as partials, the devices page, the
+dataset's icons, and the page's writes to page.yaml behind the edit session.
 
 `?q=` runs the bar's rule on the server and redirects, so a browser's address bar can use
 Jikidō as its search engine.
@@ -135,7 +135,15 @@ def make_router(
             page, services, lambda key, title: icons.default(key, title, files, mdi)
         )
         _, report_notices = report_store.load()
-        return built, notices + problems + host_notices + built.notices + report_notices
+        _, device_notices = items.load_devices(settings.data_dir)
+        return built, (
+            notices + problems + host_notices + device_notices + built.notices + report_notices
+        )
+
+    def devices() -> list[items.DeviceEntry]:
+        """Every stored device, sorted for the devices page; a bad file's notice is the grid's."""
+        stored, _ = items.load_devices(settings.data_dir)
+        return items.device_entries(stored)
 
     def status(built: items.Catalog) -> dict[str, Any]:
         """Each watched item's state for its dot, and act-now's lines in the page's zone."""
@@ -213,6 +221,7 @@ def make_router(
         return status(built) | {
             "columns": built.columns,
             "bar_items": [asdict(item) for item in built.launchable()],
+            "bar_devices": [asdict(device) for device in devices() if device.active],
             "notices": notices,
             "editing": editing,
             "version": pagefile.current_version(page_path),
@@ -256,7 +265,7 @@ def make_router(
         built, notices = catalog()
         current, _ = store.load()
         if q:
-            target = resolve(built.items.values(), q, current.links.search)
+            target = resolve(built.items.values(), q, current.links.search, devices())
             if target is not None:
                 return RedirectResponse(target, status_code=302)
         context = header_context(current.header) | grid_context(built, notices)
@@ -265,11 +274,20 @@ def make_router(
             "query": q or "",
             "search": current.links.search or "",
             "infra_pages": docs.pages(settings.data_dir / "docs"),
+            "has_devices": bool(devices()),
             "signed_in": session.signed_in(settings, request),
             "editable": settings.edit_password is not None,
             "new_count": len(built.new),
         }
         return templates.TemplateResponse(request, "page.html", context)
+
+    @router.get("/devices", response_class=HTMLResponse)
+    def devices_page(request: Request) -> Response:
+        """Every device, read-only; absent when none are stored."""
+        listed = devices()
+        if not listed:
+            raise HTTPException(404)
+        return templates.TemplateResponse(request, "devices.html", {"devices": listed})
 
     @router.get("/partials/header", response_class=HTMLResponse)
     def header(request: Request) -> HTMLResponse:

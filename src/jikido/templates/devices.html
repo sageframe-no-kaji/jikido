@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Devices · Jikidō</title>
+  <link rel="stylesheet" href="{{ asset('page.css') }}">
+</head>
+<body>
+  <main class="devices">
+    <p class="back"><a href="/">← Jikidō</a></p>
+    <h1>Devices</h1>
+    <div class="table">
+      <table>
+        <thead><tr><th>Device</th><th>Kind</th><th>Where</th><th>Address</th></tr></thead>
+        <tbody>
+          {% for device in devices %}
+          <tr{% if not device.active %} class="inactive"{% endif %}>
+            <td>
+              {% if device.url %}<a href="{{ device.url }}">{{ device.title }}</a>{% else %}{{ device.title }}{% endif %}
+              {% if not device.active %}<span class="status">{{ device.status }}</span>{% endif %}
+            </td>
+            <td>{{ device.kind or "" }}</td>
+            <td>{{ device.where or "" }}</td>
+            <td class="address">{{ device.address or "" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </main>
+</body>
+</html>

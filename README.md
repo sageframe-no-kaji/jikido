@@ -4,11 +4,11 @@
 
 > Jikidō is a start page for a homelab. The page opens with the cursor in a search bar: type a few letters and press Return to open a service or bookmark, or type anything else to search your SearXNG. Below the bar are your services in groups you arrange, and your task lists. Jikidō checks every service and host, reads Komodo and Uptime Kuma if you run them, and accepts reports from scripts on other machines. When everything is fine it shows nothing about status. When something needs maintenance its name turns yellow. When something is down its name turns red, and a pane at the top says what is wrong and what to do.
 
-**Status:** In development as of November 2026. The intake, page, bar, password-protected editing, icons, checker, pushed reports and Jikidō's own inventory format are built and deployed. Devices in the bar are next, then the lists and generated items, then v1.0 acceptance; the Komodo and Kuma readers follow v1.0.
+**Status:** In development as of November 2026. The intake, page, bar, password-protected editing, icons, checker, pushed reports, Jikidō's own inventory format and devices are built and deployed. Quieter yellow is next (a warning stays on its own line, and you can dismiss it for the day), then the lists and generated items, then v1.0 acceptance; the Komodo and Kuma readers follow v1.0.
 
 ## What Jikidō does
 
-- **Type to launch.** The cursor starts in the bar. Typing filters services and bookmarks in the browser; Return opens the top match. Matching is fixed: exact name, then prefix, then substring. No match searches SearXNG. Input starting with `!` goes straight to SearXNG, so its bangs work.
+- **Type to launch.** The cursor starts in the bar. Typing filters services and bookmarks in the browser; Return opens the top match. Matching is fixed: exact name, then prefix, then substring. No match searches SearXNG. Input starting with `!` goes straight to SearXNG, so its bangs work. Input starting with `@` finds a device on your network by name, kind or where it is: `@printer`, `@garage`.
 - **Address-bar search.** `?q=<text>` runs the same rule, so a browser can use Jikidō as its search engine.
 - **Groups.** Services and bookmarks in groups you pick by checkbox. Each item shows an icon and its host in lighter text.
 - **Panes on a grid.** Groups, lists and report panes sit in fixed columns. Edit mode adds, removes and drags them. Outside edit mode nothing moves.
@@ -21,6 +21,7 @@
 - **Lists.** `tasks.md`, a markdown checklist. Each `##` section is a list pane. Add, tick, edit, delete and reorder on the page or in any editor. A page write is refused if the file changed since the page read it. Once a day, daily items reset, ticked items clear, unticked items carry over. Reporters can add read-only items, shown in a different tone.
 - **New services.** A pane lists inventory services not yet placed, and running Komodo stacks with no inventory entry. Place or dismiss each. Absent when nothing is waiting.
 - **Pages.** Push a set of static HTML pages and Jikidō serves them under `/docs/` with their relative links intact.
+- **Devices.** Push a list of the devices on your network and the menu gains a devices page, one table sorted by where each is.
 - **Header.** Logo, greeting by time of day, date linked to a calendar URL you set, weather from Open-Meteo, and an optional message from a list you keep, changing once a day or as often as you set.
 
 ## Using it
@@ -63,7 +64,7 @@ One process in one container. Every source is read as current state on a schedul
 |---|---|---|
 | `services.yaml` | one row per service: host, status, name, container, check and launcher flags | items, checker targets |
 | `hosts.yaml` | one row per host: addresses, status, check | pings, host-down collapse |
-| `devices.yaml` | everything else on the network: title, status, address, kind, where, URL | validated and stored |
+| `devices.yaml` | everything else on the network: title, status, address, kind, where, URL | the devices page, `@` in the bar |
 
 Each field is documented in [docs/inventory.md](docs/inventory.md), and nothing else is accepted: a push with an undocumented field or file is refused, naming it, and the last good copy stays. Whatever your records look like, a script on your side translates them into this format and pushes each file, from a git hook or by hand. `examples/` holds a sample page and inventory in this format, and the tests run on it.
 
@@ -75,8 +76,8 @@ Python 3.12+ with uv. FastAPI serves the pages and the push API. Jinja2 renders 
 
 | | |
 |---|---|
-| Now | Header, weather, configurable message rotation, groups in `page.yaml` ([format](docs/page.md)), the bar and `?q=`. Password-protected editing, drag and drop, links, icons and new inventory services. Inventory, in Jikidō's own format ([format](docs/inventory.md)), and page sets pushed in and served; hosts can be declared in `page.yaml` alone. The checker checks services and hosts every 15 seconds, confirms failures with a second attempt, and shows grey dots or red names with act-now in a side column. Host failures collapse into one act-now line. Validated reports persist across restart, detect silence, carry actions and links, and appear in maintenance and report widgets even without checker targets. |
-| Next | Devices in the bar, the lists, generated items from State Memory, then v1.0 acceptance: browser use, live reboot-cycle and search witnesses, and retirement of the previous start page. |
+| Now | Header, weather, configurable message rotation, groups in `page.yaml` ([format](docs/page.md)), the bar and `?q=`. Password-protected editing, drag and drop, links, icons and new inventory services. Inventory, in Jikidō's own format ([format](docs/inventory.md)), and page sets pushed in and served; hosts can be declared in `page.yaml` alone. The checker checks services and hosts every 15 seconds, confirms failures with a second attempt, and shows grey dots or red names with act-now in a side column. Host failures collapse into one act-now line. Validated reports persist across restart, detect silence, carry actions and links, and appear in maintenance and report widgets even without checker targets. Devices have a page in the menu and are found in the bar after `@`. |
+| Next | Quieter yellow, the lists, generated items from State Memory, then v1.0 acceptance: browser use, live reboot-cycle and search witnesses, and retirement of the previous start page. |
 | Later | Public release; the Komodo and Kuma readers. |
 
 ## Installation

@@ -1,6 +1,6 @@
 // The bar: filter the page's items as you type; Enter opens the top match or searches.
 // The rule matches src/jikido/match.py, and both run against tests/match_cases.json.
-// Nothing here calls the server.
+// Nothing here calls the server. A query starting with @ asks for a device instead.
 
 function rank(items, query) {
   const needle = query.trim().toLowerCase();
@@ -13,12 +13,31 @@ function rank(items, query) {
     else if (title.startsWith(needle)) tiers[1].push(item);
     else if (title.includes(needle)) tiers[2].push(item);
   }
-  const order = (a, b) => {
-    const [x, y] = [a.title.toLowerCase(), b.title.toLowerCase()];
-    if (x !== y) return x < y ? -1 : 1;
-    return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
-  };
-  return tiers.flatMap((tier) => tier.sort(order));
+  return tiers.flatMap((tier) => tier.sort(byTitle));
+}
+
+function byTitle(a, b) {
+  const [x, y] = [a.title.toLowerCase(), b.title.toLowerCase()];
+  if (x !== y) return x < y ? -1 : 1;
+  return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+}
+
+// Devices, for a query after @: title in the same three tiers, then a substring of kind or where.
+function rankDevices(devices, query) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [];
+  const tiers = [[], [], [], []];
+  for (const device of devices) {
+    if (device.status !== null && device.status !== "active") continue;
+    const title = device.title.toLowerCase();
+    if (title === needle) tiers[0].push(device);
+    else if (title.startsWith(needle)) tiers[1].push(device);
+    else if (title.includes(needle)) tiers[2].push(device);
+    else if ([device.kind, device.where].some((f) => (f || "").toLowerCase().includes(needle))) {
+      tiers[3].push(device);
+    }
+  }
+  return tiers.flatMap((tier) => tier.sort(byTitle));
 }
 
 // Python's quote_plus: spaces as +, and !'()* escaped too.
@@ -28,9 +47,13 @@ function quotePlus(text) {
     .replace(/%20/g, "+");
 }
 
-function resolve(items, query, search) {
+function resolve(items, query, search, devices = []) {
   const text = query.trim();
   if (!text) return null;
+  if (text.startsWith("@")) {
+    const ranked = rankDevices(devices, text.slice(1));
+    return ranked.length ? ranked[0].url : null;
+  }
   if (!text.startsWith("!")) {
     const ranked = rank(items, text);
     if (ranked.length) return ranked[0].url;
@@ -43,6 +66,7 @@ function bar() {
   return {
     q: "",
     selected: 0,
+    copied: null,
     init() {
       this.q = this.$el.dataset.query || "";
       // The bar stays hidden until you type. A printable key pressed anywhere on the page,
@@ -70,12 +94,35 @@ function bar() {
       document.addEventListener("click", () => setTimeout(keep, 0));
       keep();
     },
-    items() {
-      const source = document.getElementById("jikido-items");
+    read(id) {
+      const source = document.getElementById(id);
       return source ? JSON.parse(source.textContent) : [];
     },
+    items() {
+      return this.read("jikido-items");
+    },
+    devices() {
+      return this.read("jikido-devices");
+    },
     get results() {
-      return this.q.trim().startsWith("!") ? [] : rank(this.items(), this.q).slice(0, 8);
+      const text = this.q.trim();
+      if (text.startsWith("!")) return [];
+      if (text.startsWith("@")) return rankDevices(this.devices(), text.slice(1)).slice(0, 8);
+      return rank(this.items(), this.q).slice(0, 8);
+    },
+    // A result's lighter text: a device's kind, where and address, or an item's host.
+    detail(item) {
+      if (this.copied === item.key) return "copied";
+      return item.line !== undefined ? item.line : item.host || "";
+    },
+    // Enter or a click on a device with no url: copy its address, and say so on its line.
+    choose(item, event) {
+      if (item.url) return;
+      if (event) event.preventDefault();
+      if (!item.address || !navigator.clipboard) return;
+      navigator.clipboard.writeText(item.address).then(() => {
+        this.copied = item.key;
+      });
     },
     move(step) {
       const count = this.results.length;
@@ -83,13 +130,16 @@ function bar() {
     },
     go() {
       const chosen = this.results[this.selected];
-      const url = chosen ? chosen.url : resolve(this.items(), this.q, this.$el.dataset.search);
+      if (chosen && !chosen.url) return this.choose(chosen);
+      const url = chosen
+        ? chosen.url
+        : resolve(this.items(), this.q, this.$el.dataset.search, this.devices());
       if (url) window.location.href = url;
     },
   };
 }
 
-if (typeof module !== "undefined") module.exports = { rank, resolve };
+if (typeof module !== "undefined") module.exports = { rank, rankDevices, resolve };
 if (typeof document !== "undefined") {
   document.addEventListener("alpine:init", () => window.Alpine.data("bar", bar));
 }

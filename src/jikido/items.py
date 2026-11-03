@@ -12,7 +12,16 @@ from pathlib import Path
 from typing import cast
 from urllib.parse import urlsplit
 
-from jikido.inventory import Host, HostsFile, InventoryError, Service, ServicesFile, validate
+from jikido.inventory import (
+    Device,
+    DevicesFile,
+    Host,
+    HostsFile,
+    InventoryError,
+    Service,
+    ServicesFile,
+    validate,
+)
 from jikido.page import IMAGE_SUFFIXES, Links, Page
 
 
@@ -86,6 +95,60 @@ def load_hosts(data_dir: Path) -> tuple[dict[str, Host], list[str]]:
     except InventoryError as exc:
         return {}, [str(exc)]
     return model.hosts, []
+
+
+def load_devices(data_dir: Path) -> tuple[dict[str, Device], list[str]]:
+    """The last pushed devices.yaml; no file means no devices."""
+    path = data_dir / "inventory" / "devices.yaml"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}, []
+    try:
+        model = cast(DevicesFile, validate("devices", text))
+    except InventoryError as exc:
+        return {}, [str(exc)]
+    return model.devices, []
+
+
+@dataclass(frozen=True)
+class DeviceEntry:
+    """A device as the bar and the devices page show it. `line` is the lighter text beside
+    the title: kind, where and address, whichever are set."""
+
+    key: str
+    title: str
+    url: str | None
+    address: str | None
+    kind: str | None
+    where: str | None
+    status: str | None
+    line: str
+
+    @property
+    def active(self) -> bool:
+        """In the bar: a status that is unset or `active`."""
+        return self.status in (None, "active")
+
+
+def device_entries(devices: dict[str, Device]) -> list[DeviceEntry]:
+    """Every device, sorted by where (none last), then title, then key."""
+    entries = [
+        DeviceEntry(
+            key=key,
+            title=device.title or key,
+            url=device.url,
+            address=device.address,
+            kind=device.kind,
+            where=device.where,
+            status=device.status,
+            line=" · ".join(v for v in (device.kind, device.where, device.address) if v),
+        )
+        for key, device in devices.items()
+    ]
+    return sorted(
+        entries, key=lambda e: (e.where is None, (e.where or "").lower(), e.title.lower(), e.key)
+    )
 
 
 def merge_hosts(page: Page, inventory: dict[str, Host]) -> tuple[dict[str, Host], list[str]]:

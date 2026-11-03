@@ -22,7 +22,7 @@ services:
 |---|---|---|
 | `services` | `POST /push/inventory/services` | what the page opens and the checker requests |
 | `hosts` | `POST /push/inventory/hosts` | the machines the checker pings |
-| `devices` | `POST /push/inventory/devices` | everything else on the network; stored now, found in the bar from a later release |
+| `devices` | `POST /push/inventory/devices` | everything else on the network; listed on the devices page and found in the bar after `@` |
 
 Each push carries one file as the request body, with the push token as
 `Authorization: Bearer <token>`. Jikidō takes no other file name.
@@ -71,11 +71,16 @@ A host `page.yaml` declares under `hosts:` takes the page's entry over this one,
 | Field | Required | Meaning |
 |---|---|---|
 | `title` | no | the name to show; the key when unset |
-| `status` | no | shown when unset or `active`; any other value is kept out of the bar |
+| `status` | no | in the bar when unset or `active`; any other value keeps it out of the bar, and the devices page shows the value beside it |
 | `address` | no | its network address |
 | `kind` | no | what it is, in your words: `printer`, `bulb`, `access point` |
 | `where` | no | where it is, in your words: `garage shelf` |
-| `url` | no | its own page, if it has one. Written without a scheme it gets `https://`; `javascript:` and `data:` are refused |
+| `url` | no | its own page, if it has one: Enter in the bar and its title on the devices page open it. Written without a scheme it gets `https://`; `javascript:` and `data:` are refused |
+
+With devices pushed, the page's menu links to a devices page at `/devices`. It is one table of every
+device, sorted by `where`, and it disappears when no devices are pushed. The bar finds a device
+only when the query starts with `@`, by title, `kind` or `where`: `@printer`, `@garage`.
+Enter opens the device's `url`. A device without one has its address copied instead.
 
 ## Sending it
 

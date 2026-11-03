@@ -1,4 +1,5 @@
-"""The page: header, grid, the bar's item list, `?q=`, partials and icons."""
+"""The page: header, grid, the bar's item and device lists, `?q=`, partials, icons and the
+devices page."""
 
 import json
 import re
@@ -66,8 +67,8 @@ def dataset(settings: Settings) -> Path:
     return data
 
 
-def bar_items(html: str) -> list[dict[str, object]]:
-    found = re.search(r'<script type="application/json" id="jikido-items">(.*?)</script>', html)
+def bar_items(html: str, block: str = "jikido-items") -> list[dict[str, object]]:
+    found = re.search(rf'<script type="application/json" id="{block}">(.*?)</script>', html)
     assert found is not None
     items: list[dict[str, object]] = json.loads(found.group(1))
     return items
@@ -248,3 +249,48 @@ def test_widgets_go_where_page_yaml_puts_them(client: TestClient, dataset: Path)
     assert 'id="side-left"' in whole and 'id="side-right"' in whole
     assert whole.index("act-now") > whole.index('id="side-right"')
     assert client.get("/partials/side/middle").status_code == 422
+
+
+DEVICES = """\
+devices:
+  printer: {title: Printer, kind: printer, where: Office, address: 192.0.2.70}
+  ap: {title: Hall AP, kind: ap, where: Hall, url: http://192.0.2.5}
+  old: {title: Old lamp, kind: bulb, status: replacing}
+"""
+
+
+def test_no_devices_no_menu(client: TestClient, dataset: Path) -> None:
+    html = client.get("/").text
+    assert 'href="/devices"' not in html and 'class="menu"' not in html
+    assert bar_items(html, "jikido-devices") == []
+    assert client.get("/devices").status_code == 404
+    (dataset / "inventory" / "devices.yaml").write_text("devices: {}\n")
+    assert client.get("/devices").status_code == 404
+
+
+def test_devices(client: TestClient, dataset: Path) -> None:
+    (dataset / "inventory" / "devices.yaml").write_text(DEVICES)
+    html = client.get("/").text
+    assert '<a href="/devices">Devices</a>' in html
+    devices = bar_items(html, "jikido-devices")
+    assert [d["key"] for d in devices] == ["ap", "printer"]  # active only, by where
+    assert devices[1]["line"] == "printer · Office · 192.0.2.70"
+    assert [i["key"] for i in bar_items(html)] == ["box-paperless", "vine"]  # items unchanged
+
+    page = client.get("/devices").text
+    assert page.index("Hall AP") < page.index("Printer") < page.index("Old lamp")
+    assert '<a href="http://192.0.2.5">Hall AP</a>' in page
+    assert '<span class="status">replacing</span>' in page
+
+    to_ap = client.get("/", params={"q": "@hall"}, follow_redirects=False)
+    assert to_ap.headers["location"] == "http://192.0.2.5"
+    shown = client.get("/", params={"q": "@printer"}, follow_redirects=False)
+    assert shown.status_code == 200 and 'data-query="@printer"' in shown.text
+    searched = client.get("/", params={"q": "printer"}, follow_redirects=False)
+    assert searched.headers["location"] == "https://search.example.net/search?q=printer"
+
+
+def test_a_stale_devices_file_shows_a_notice(client: TestClient, dataset: Path) -> None:
+    (dataset / "inventory" / "devices.yaml").write_text("devices:\n  lamp: {room: Office}\n")
+    assert "devices.lamp.room" in client.get("/partials/grid").text
+    assert client.get("/devices").status_code == 404

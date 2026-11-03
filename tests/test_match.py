@@ -8,19 +8,36 @@ from typing import Any
 
 import pytest
 
-from jikido.items import Item
-from jikido.match import rank, resolve
+from jikido.items import DeviceEntry, Item
+from jikido.match import rank, rank_devices, resolve
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLE: dict[str, Any] = json.loads((ROOT / "tests" / "match_cases.json").read_text())
 ITEMS = [Item(**item) for item in TABLE["items"]]
+DEVICES = [DeviceEntry(**device) for device in TABLE["devices"]]
 CASES = TABLE["cases"]
+
+
+def ranked_keys(query: str) -> list[str]:
+    """The case table's ranking: devices after `@`, items otherwise."""
+    if query.strip().startswith("@"):
+        return [device.key for device in rank_devices(DEVICES, query.strip()[1:])]
+    return [item.key for item in rank(ITEMS, query)]
 
 
 @pytest.mark.parametrize("case", CASES, ids=[repr(c["query"]) for c in CASES])
 def test_python_rule(case: dict[str, Any]) -> None:
-    assert [item.key for item in rank(ITEMS, case["query"])] == case["rank"]
-    assert resolve(ITEMS, case["query"], TABLE["search"]) == case["resolve"]
+    assert ranked_keys(case["query"]) == case["rank"]
+    assert resolve(ITEMS, case["query"], TABLE["search"], DEVICES) == case["resolve"]
+
+
+def test_devices_need_the_at() -> None:
+    """Without `@` no device matches, even one whose title is the query."""
+    assert rank(ITEMS, "printer") == []
+    assert resolve(ITEMS, "printer", TABLE["search"], DEVICES) == (
+        "https://search.example.net/search?q=printer"
+    )
+    assert resolve(ITEMS, "@printer", TABLE["search"]) is None
 
 
 def test_no_search_configured() -> None:
@@ -32,12 +49,18 @@ def test_no_search_configured() -> None:
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_javascript_rule_agrees() -> None:
     script = """
-    const { rank, resolve } = require(process.argv[1]);
+    const { rank, rankDevices, resolve } = require(process.argv[1]);
     const table = require(process.argv[2]);
-    const out = table.cases.map((c) => ({
-      rank: rank(table.items, c.query).map((i) => i.key),
-      resolve: resolve(table.items, c.query, table.search),
-    }));
+    const out = table.cases.map((c) => {
+      const text = c.query.trim();
+      const ranked = text.startsWith("@")
+        ? rankDevices(table.devices, text.slice(1))
+        : rank(table.items, c.query);
+      return {
+        rank: ranked.map((i) => i.key),
+        resolve: resolve(table.items, c.query, table.search, table.devices),
+      };
+    });
     out.push({ resolve: resolve(table.items, "nothing like it", "") });
     process.stdout.write(JSON.stringify(out));
     """
