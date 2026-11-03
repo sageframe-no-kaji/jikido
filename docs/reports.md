@@ -1,0 +1,106 @@
+# Pushed reports
+
+Any machine can push its current state to `POST /push/report/<reporter>`, using
+`Authorization: Bearer <JIKIDO_PUSH_TOKEN>`. A push replaces that reporter's whole
+previous report. Send every current entry each time, including ok entries; leave
+out a subject to remove it. Jikidō validates the complete body before replacing
+the saved file, so a refused push leaves the previous report in use.
+
+```json
+{
+  "reporter": "health-box",
+  "title": "Host health",
+  "expected_every": 300,
+  "entries": [
+    {
+      "subject": "host:box",
+      "state": "warn",
+      "problem": "reboot pending",
+      "action": "schedule a reboot",
+      "link": "https://console.example.com/box"
+    }
+  ]
+}
+```
+
+Send that document as `report.json`:
+
+```sh
+curl --fail-with-body --max-time 10 \
+  -H "Authorization: Bearer $JIKIDO_PUSH_TOKEN" \
+  -H 'Content-Type: application/json' \
+  --data-binary @report.json https://start.example.com/push/report/health-box
+```
+
+| Field | Rule |
+|---|---|
+| `reporter` | Matches the URL name; 1–64 lowercase letters, digits, hyphens or underscores; begins with a letter or digit |
+| `title` | Optional display title, 1–200 characters |
+| `expected_every` | Integer seconds, from 1 to 2,678,400 (31 days); strings and booleans are refused |
+| `entries` | Up to 1,000 entries; an empty list is a valid heartbeat and clears the previous entries |
+| `subject` | A namespace and a nonempty key separated by `:`, up to 256 characters; no control characters |
+| `state` | `ok`, `warn` or `fail` |
+| `problem`, `action` | Plain text, up to 2,000 characters each; both required and nonblank for warn or fail; optional for ok |
+| `link` | Optional absolute HTTP or HTTPS URL, up to 2,048 characters |
+
+Unknown fields and repeated subjects are refused. The body limit is 1 MiB and
+is enforced while reading. A successful push returns the stored filename, entry
+count and server receipt time. Missing or wrong tokens return 401; pushes with
+no configured token return 503; empty bodies return 400; over-limit bodies 413;
+invalid documents 422, with the field or problem named.
+
+## Subjects and the watch
+
+`service:<key>` matches a service key in the inventory or `page.yaml`, even when
+its checker is off. `host:<name>` matches the inventory or a page service's host:
+a warning colours its services yellow; a failure colours them red and collapses
+them into one act-now line for the host. Use a host failure only for a host that
+is unavailable. A failed check of one component belongs to a separate subject,
+such as `health:box/kernel` or `backup:home`, so it does not claim all services
+on that host are down.
+
+Other namespaces are accepted and appear without any launcher tile. This lets
+backup and project reporters use the contract without editing the inventory.
+Namespace names use lowercase letters, digits, hyphens and underscores and begin
+with a letter. `reporter:` is reserved for Jikidō's silence findings. Bookmarks
+remain unwatched. Subject keys match exactly, including case.
+
+The checker and each reporter are separate current-state layers. An ok entry
+cannot clear another source's failure. The worst severity wins, with the
+earliest condition time breaking ties. An action from a finding at that severity
+takes precedence over the item's note and host/container fallback. Action links
+are links to inspect or act elsewhere; Jikidō has no control buttons.
+
+## Receipt, since and silence
+
+Jikidō stores one `reports/<reporter>.json` in its data folder, containing the
+validated report, receipt time and condition times. Those times are server-owned;
+the push document cannot supply `received` or `since`. Repeating the same state
+and problem retains since, even if the action changes. A changed state or
+problem starts since again. A restart reads this saved current state and retains
+the times; there is no event history.
+
+More than twice the declared interval without a report adds a yellow reporter
+line showing the last receipt time. Existing warnings or failures remain visible.
+A fresh push clears silence automatically. Silence is evaluated during each page
+refresh, so it appears within the page's 30-second refresh interval after the
+threshold. A corrupt stored file produces a named notice; push a fresh report to
+repair it.
+
+## Widgets
+
+Act-now shows red subjects; maintenance shows yellow subjects. Reports show
+each reporter's own non-ok entries and any silence warning. All disappear when
+they have nothing to say. Their titles, problems and actions render as escaped
+text. Placement is configured under `widgets:` in [page.yaml](page.md#widgets).
+Act-now and maintenance default left, with reports on the right; `report:<name>`
+places just one reporter instead of the default set.
+
+## Producers
+
+A host-health sender maps reboot and patch warnings to warn, component failures
+to fail, and a healthy current check to ok. The sender remains responsible for
+the problem and action. Backup software adapts its typed status judgments to
+`backup:` subjects; its portable HTML or full operator report is not the push
+document. Project NEXT text can use `project:` subjects, while its generated
+task-list presentation belongs to the later lists work.

@@ -21,7 +21,8 @@ from jikido import checker, docs, icons, items, messages, pagefile, session
 from jikido.config import Settings
 from jikido.match import resolve
 from jikido.page import IMAGE_SUFFIXES, Header, Page, PageStore
-from jikido.watch import Line, Watch
+from jikido.reports import ReportStore
+from jikido.watch import Line, Watch, Watched, host, service
 from jikido.weather import Weather
 
 ICON_SUFFIXES = frozenset(IMAGE_SUFFIXES)
@@ -123,6 +124,7 @@ def make_router(
     page_path = settings.data_dir / "page.yaml"
 
     watch = watch or Watch()
+    report_store = ReportStore(settings.data_dir)
 
     def catalog() -> tuple[items.Catalog, list[str]]:
         page, notices = store.load()
@@ -132,23 +134,59 @@ def make_router(
         built = items.build(
             page, services, lambda key, title: icons.default(key, title, files, mdi)
         )
-        return built, notices + problems + host_notices + built.notices
+        _, report_notices = report_store.load()
+        return built, notices + problems + host_notices + built.notices + report_notices
 
     def status(built: items.Catalog) -> dict[str, Any]:
         """Each watched item's state for its dot, and act-now's lines in the page's zone."""
         page, _ = store.load()
         services, _ = items.load_services(settings.data_dir)
         hosts, _ = items.load_all_hosts(settings.data_dir, page)
-        picture = watch.picture(checker.watched(page, services, hosts, built.items))
-        zone, today = page.header.zone, clock().astimezone(page.header.zone).date()
+        now = clock()
+        saved_reports, _ = report_store.load()
+        current = watch.copy()
+        for saved in saved_reports:
+            current.publish(f"report:{saved.report.reporter}", saved.findings(now))
+        covered = checker.watched(page, services, hosts, built.items)
+        subjects = current.subjects()
+        for key, item in built.items.items():
+            if key in page.bookmarks:
+                continue
+            on = (
+                page.services[key].host
+                if key in page.services
+                else services[key].host
+                if key in services
+                else None
+            )
+            if service(key) in subjects or (on is not None and host(on) in subjects):
+                prior = covered.get(key)
+                where = page.notes.get(key) or (prior.where if prior else f"on {on}" if on else "")
+                covered[key] = Watched(key, item.title, on, where)
+        picture = current.picture(covered)
+        zone, today = page.header.zone, now.astimezone(page.header.zone).date()
 
         def since(line: Line) -> str:
             at = line.since.astimezone(zone)
             return f"{at:%H:%M}" if at.date() == today else f"{at.day} {at:%b} {at:%H:%M}"
 
+        report_widgets = {}
+        for saved in saved_reports:
+            # A report pane shows its own source, including resources with no launcher tile.
+            lines = Watch()
+            lines.publish("report", saved.findings(now))
+            own = lines.picture(covered)
+            entries = own.act_now + own.maintenance
+            if entries:
+                report_widgets[saved.report.reporter] = {
+                    "title": saved.report.title or saved.report.reporter,
+                    "lines": [(line, since(line)) for line in entries],
+                }
         return {
             "states": picture.states,
             "act_now": [(line, since(line)) for line in picture.act_now],
+            "maintenance": [(line, since(line)) for line in picture.maintenance],
+            "report_widgets": report_widgets,
         }
 
     def header_context(header: Header) -> dict[str, Any]:

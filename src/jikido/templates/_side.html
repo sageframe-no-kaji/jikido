@@ -1,1 +1,9 @@
-{% for widget in widgets %}{% include "widgets/" ~ widget ~ ".html" %}{% endfor %}
+{% for widget in widgets %}
+  {% if widget == "reports" %}
+    {% with reports = report_widgets.values() %}{% include "widgets/reports.html" %}{% endwith %}
+  {% elif widget.startswith("report:") %}
+    {% with reports = [report_widgets[widget[7:]]] if widget[7:] in report_widgets else [] %}{% include "widgets/reports.html" %}{% endwith %}
+  {% else %}
+    {% include "widgets/" ~ widget ~ ".html" %}
+  {% endif %}
+{% endfor %}

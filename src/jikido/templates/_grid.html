@@ -48,7 +48,7 @@
           {% if item.url %}<a href="{{ item.url }}"{% if item.host %} title="{{ item.host }}"{% endif %}>
           {%- else %}<span class="plain"{% if item.host %} title="{{ item.host }}"{% endif %}>{% endif %}
             {{ icon(item) }}<span class="title">{{ item.title }}</span>
-            {%- if state %}<span class="dot" title="{{ 'not answering' if state == 'fail' else 'watched' }}"></span>{% endif %}
+            {%- if state %}<span class="dot" role="img" aria-label="{{ 'act now' if state == 'fail' else 'maintenance' if state == 'warn' else 'watched' }}" title="{{ 'act now' if state == 'fail' else 'maintenance' if state == 'warn' else 'watched' }}"></span>{% endif %}
           {%- if item.url %}</a>{% else %}</span>{% endif %}
           {% if editing %}
           <button type="button" class="tool" data-edit="edit-item" data-key="{{ item.key }}"

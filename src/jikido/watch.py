@@ -6,7 +6,7 @@ picture takes the worst state any source gives it.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Literal
 
@@ -19,6 +19,8 @@ class Finding:
     state: State
     problem: str
     since: datetime
+    action: str = ""
+    link: str | None = None
 
 
 @dataclass(frozen=True)
@@ -39,12 +41,14 @@ class Line:
     problem: str
     since: datetime
     where: str
+    link: str | None = None
 
 
 @dataclass(frozen=True)
 class Picture:
     states: dict[str, State]
     act_now: list[Line]
+    maintenance: list[Line] = field(default_factory=list)
 
 
 def service(key: str) -> str:
@@ -64,10 +68,28 @@ class Watch:
     def publish(self, source: str, findings: Mapping[str, Finding]) -> None:
         self._layers[source] = dict(findings)
 
+    def copy(self) -> "Watch":
+        """A render's snapshot; report layers never mutate the running checker's watch."""
+        copied = Watch()
+        copied._layers = self._layers.copy()
+        return copied
+
+    def subjects(self) -> set[str]:
+        return {subject for layer in self._layers.values() for subject in layer}
+
     def worst(self, subject: str) -> Finding | None:
         """The worst finding any source has for the subject; the earliest wins a tie."""
         found = [layer[subject] for layer in self._layers.values() if subject in layer]
-        return min(found, key=lambda f: (-RANK[f.state], f.since), default=None)
+        worst = min(found, key=lambda f: (-RANK[f.state], f.since), default=None)
+        if worst and not worst.action:
+            detail = min(
+                (f for f in found if f.state == worst.state and f.action),
+                key=lambda f: f.since,
+                default=None,
+            )
+            if detail:
+                return replace(worst, action=detail.action, link=detail.link)
+        return worst
 
     def failing_hosts(self) -> dict[str, Finding]:
         """Every host some source says is down, with its worst finding."""
@@ -84,20 +106,39 @@ class Watch:
         that is down takes one line for itself and turns everything on it red."""
         down = self.failing_hosts()
         states: dict[str, State] = {}
-        lines: list[Line] = []
+        red: list[Line] = []
+        yellow: list[Line] = []
         on_host: dict[str, int] = {}
         for key, item in watched.items():
+            if item.host is not None:
+                on_host[item.host] = on_host.get(item.host, 0) + 1
             if item.host is not None and item.host in down:
                 states[key] = "fail"
-                on_host[item.host] = on_host.get(item.host, 0) + 1
                 continue
             own = self.worst(service(key))
-            states[key] = own.state if own else "ok"
-            if own and own.state == "fail":
-                lines.append(Line(item.title, own.problem, own.since, item.where))
-        for name, finding in down.items():
-            count = on_host.get(name, 0)
-            where = f"{count} service{'s' if count != 1 else ''} on it" if count else ""
-            lines.append(Line(name, finding.problem, finding.since, where))
-        lines.sort(key=lambda line: (line.since, line.title.lower()))
-        return Picture(states, lines)
+            parent = self.worst(host(item.host)) if item.host else None
+            states[key] = max(
+                (found.state for found in (own, parent) if found),
+                key=RANK.__getitem__,
+                default="ok",
+            )
+        for subject in self.subjects():
+            finding = self.worst(subject)
+            if finding is None or finding.state == "ok":
+                continue
+            namespace, _, key = subject.partition(":")
+            subject_item = watched.get(key) if namespace == "service" else None
+            if subject_item and subject_item.host in down:
+                continue
+            title = subject_item.title if subject_item else key
+            where = subject_item.where if subject_item else ""
+            if namespace == "host":
+                count = on_host.get(key, 0)
+                where = f"{count} service{'s' if count != 1 else ''} on it" if count else ""
+            line = Line(
+                title, finding.problem, finding.since, finding.action or where, finding.link
+            )
+            (red if finding.state == "fail" else yellow).append(line)
+        for lines in (red, yellow):
+            lines.sort(key=lambda line: (line.since, line.title.lower()))
+        return Picture(states, red, yellow)
