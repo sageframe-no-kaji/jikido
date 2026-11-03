@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from jikido import checker, docs, icons, items, messages, pagefile, session
+from jikido import checker, docs, icons, items, messages, pagefile, session, snooze
 from jikido.config import Settings
 from jikido.match import resolve
 from jikido.page import IMAGE_SUFFIXES, Header, Page, PageStore
@@ -145,16 +145,24 @@ def make_router(
         stored, _ = items.load_devices(settings.data_dir)
         return items.device_entries(stored)
 
+    def everything(now: datetime) -> Watch:
+        """The checker's snapshot with every saved report layered over it, nothing dismissed."""
+        saved_reports, _ = report_store.load()
+        current = watch.copy()
+        for saved in saved_reports:
+            current.publish(f"report:{saved.report.reporter}", saved.findings(now))
+        return current
+
     def status(built: items.Catalog) -> dict[str, Any]:
-        """Each watched item's state for its dot, and act-now's lines in the page's zone."""
+        """Each watched item's state for its dot, and act-now's lines in the page's zone.
+        Dismissed warnings are dropped first, so they colour nothing and show nowhere."""
         page, _ = store.load()
         services, _ = items.load_services(settings.data_dir)
         hosts, _ = items.load_all_hosts(settings.data_dir, page)
         now = clock()
         saved_reports, _ = report_store.load()
-        current = watch.copy()
-        for saved in saved_reports:
-            current.publish(f"report:{saved.report.reporter}", saved.findings(now))
+        dismissed = snooze.active(settings.data_dir, now)
+        current = everything(now).quiet(dismissed)
         covered = checker.watched(page, services, hosts, built.items)
         subjects = current.subjects()
         for key, item in built.items.items():
@@ -178,13 +186,19 @@ def make_router(
             at = line.since.astimezone(zone)
             return f"{at:%H:%M}" if at.date() == today else f"{at.day} {at:%b} {at:%H:%M}"
 
+        shown = {(line.title, line.problem) for line in picture.act_now + picture.maintenance}
         report_widgets = {}
         for saved in saved_reports:
-            # A report pane shows its own source, including resources with no launcher tile.
+            # A report pane shows what its source knows that act-now and Maintenance do not
+            # already show, including resources with no launcher tile.
             lines = Watch()
             lines.publish("report", saved.findings(now))
-            own = lines.picture(covered)
-            entries = own.act_now + own.maintenance
+            own = lines.quiet(dismissed).picture(covered)
+            entries = [
+                line
+                for line in own.act_now + own.maintenance
+                if (line.title, line.problem) not in shown
+            ]
             if entries:
                 report_widgets[saved.report.reporter] = {
                     "title": saved.report.title or saved.report.reporter,
@@ -280,6 +294,18 @@ def make_router(
             "new_count": len(built.new),
         }
         return templates.TemplateResponse(request, "page.html", context)
+
+    @router.post("/dismiss", status_code=204)
+    def dismiss(subject: str, problem: str) -> Response:
+        """Hide a yellow line until midnight; only a warning showing now can be dismissed.
+        No session: it hides one line for a day and writes only the dataset."""
+        now = clock()
+        found = everything(now).worst(subject)
+        if found is None or found.state != "warn" or found.problem != problem:
+            raise HTTPException(404, "no such warning showing")
+        page, _ = store.load()
+        snooze.dismiss(settings.data_dir, subject, problem, now, page.header.zone)
+        return Response(status_code=204, headers={"HX-Trigger": "jikido-status"})
 
     @router.get("/devices", response_class=HTMLResponse)
     def devices_page(request: Request) -> Response:

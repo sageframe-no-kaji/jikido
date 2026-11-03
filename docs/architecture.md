@@ -33,7 +33,7 @@ folder.
   │  THE INTAKE ──── validates pushes, keeps the last good copy   │
   │                                                               │
   │  data folder: page.yaml · tasks.md · messages.txt · icons/ ·  │
-  │               inventory/ · reports/ · docs/                   │
+  │               inventory/ · reports/ · docs/ · dismissals      │
   └───────────────────────────────────────────────────────────────┘
        reads, never writes: Komodo API · Kuma /metrics · Open-Meteo
 ```
@@ -74,7 +74,7 @@ search engine.
   | Group | services and bookmarks you picked, each with icon and host | never; you remove it |
   | List | one section of `tasks.md` | the list is empty |
   | Maintenance | every yellow subject | nothing is yellow |
-  | Report | one pushed report | it has nothing to say |
+  | Report | one pushed report, less what act-now and Maintenance already show | it has nothing else to say |
   | New services | inventory services not yet placed; running stacks Komodo sees that no inventory row names | nothing is waiting |
 
 - **Colour on items.** Red and yellow colour the item's name in place. Nothing moves or animates.
@@ -130,7 +130,11 @@ Every source becomes one current state per subject (a service, a host, a reporte
   else a note you wrote on the item, else a where-to-look line built from the host, container and
   a link to it in Komodo or Dozzle.
 - **Host down.** Every service on an unreachable host turns red in place; act-now shows one line
-  for the host.
+  for the host. A host's warning, such as a pending reboot, stays on the host's own line in
+  Maintenance; its services keep their grey dots.
+- **Said once.** A report pane leaves out what act-now and Maintenance already show.
+- **Dismissing yellow.** An × on a yellow line hides it until midnight, by subject and problem.
+  Red cannot be dismissed.
 
 ### The intake
 
@@ -161,6 +165,7 @@ data/
   inventory/           last good services.yaml, hosts.yaml and
                        devices.yaml                                   — intake only
   reports/<name>.json  last good report per reporter, time received   — intake only
+  dismissed-yellow.json  yellow lines dismissed until midnight         — the page
   docs/                pushed static pages                            — intake only
 ```
 

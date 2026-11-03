@@ -81,7 +81,7 @@
     <div class="body">
       {% set side = "left" %}{% include "_aside.html" %}
       <div id="grid" hx-get="/partials/grid"
-           hx-trigger="every 30s [!document.body.classList.contains('editing')]">
+           hx-trigger="every 30s [!document.body.classList.contains('editing')], jikido-status from:body">
         {% include "_grid.html" %}
       </div>
       {% set side = "right" %}{% include "_aside.html" %}

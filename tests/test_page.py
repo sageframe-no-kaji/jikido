@@ -107,9 +107,9 @@ def test_store_unreadable(tmp_path: Path) -> None:
 
 
 def test_widgets() -> None:
-    assert Page().widgets.sides == {"left": ["act-now", "maintenance"], "right": ["reports"]}
+    assert Page().widgets.sides == {"left": ["act-now", "maintenance", "reports"], "right": []}
     moved = parse("widgets: {right: [act-now]}\n").widgets
-    assert moved.sides == {"left": ["maintenance"], "right": ["act-now", "reports"]}
+    assert moved.sides == {"left": ["maintenance", "reports"], "right": ["act-now"]}
     named = parse("widgets: {left: [report:backups], right: [maintenance]}\n").widgets
     assert named.sides == {"left": ["act-now", "report:backups"], "right": ["maintenance"]}
 

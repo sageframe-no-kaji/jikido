@@ -182,7 +182,8 @@ def test_report_only_service_and_action_survive_restart(settings: Settings) -> N
     assert 'data-key="printer" class="fail"' in whole
     assert "clear the paper tray" in whole and "an old note" not in whole
     assert 'href="https://printer.example.com/help"' in whole
-    assert "Host health" in restarted.get("/partials/side/right").text
+    left = restarted.get("/partials/side/left").text
+    assert "paper jam" in left and "Host health" not in left  # act-now has it; no repeat
     assert (
         restarted.post(
             "/push/report/health-box", json=payload | {"entries": []}, headers=AUTH
@@ -194,16 +195,15 @@ def test_report_only_service_and_action_survive_restart(settings: Settings) -> N
     assert "Host health" not in restarted.get("/partials/side/right").text
 
 
-def test_host_warning_colors_unchecked_services_and_clears(
-    client: TestClient, settings: Settings
-) -> None:
+def test_host_warning_stays_on_the_host_and_clears(client: TestClient, settings: Settings) -> None:
     settings.data_dir.mkdir()
     (settings.data_dir / "page.yaml").write_text(
         "services:\n  a: {title: A, url: https://a.example.com, host: box, check: false}\n"
         "columns:\n- - group: Work\n    items: [a]\n"
     )
     assert client.post("/push/report/health-box", json=PAYLOAD, headers=AUTH).status_code == 200
-    assert 'data-key="a" class="warn"' in client.get("/partials/grid").text
+    grid = client.get("/partials/grid").text
+    assert 'data-key="a" class="ok"' in grid and 'class="warn"' not in grid  # a grey dot
     left = client.get("/partials/side/left").text
     assert 'aria-label="Maintenance"' in left and "reboot box" in left
     assert 'aria-label="Act now"' not in left
@@ -235,9 +235,9 @@ def test_arbitrary_subjects_staleness_escaping_and_widget_placement(settings: Se
     client = TestClient(create_app(settings))
     left = client.get("/partials/side/left").text
     right = client.get("/partials/side/right").text
-    assert "Backups &lt;today&gt;" in left
+    assert "Backups" not in left  # its only line is already in act-now
     assert "no report received" in right and "inspect the last backup" in right
-    assert "<script>bad()" not in left and "&lt;script&gt;" in left
+    assert "<script>bad()" not in right and "&lt;script&gt;" in right
     assert store.read("health-box") == saved  # rendering never writes the report
     (store.directory / "broken.json").write_text("broken")
     assert "reports/broken.json" in client.get("/").text
@@ -276,3 +276,67 @@ def test_json_contract_has_no_sender_owned_times() -> None:
     encoded = json.loads(report().model_dump_json())
     assert set(encoded) == {"reporter", "expected_every", "title", "entries"}
     assert Entry(subject="project:example", state="ok").action == ""
+
+
+def test_a_report_widget_shows_only_what_is_not_shown(
+    client: TestClient, settings: Settings
+) -> None:
+    """A service on a down host collapses out of act-now; its report keeps the line."""
+    settings.data_dir.mkdir()
+    (settings.data_dir / "page.yaml").write_text(
+        "hosts:\n  box: {addresses: [192.0.2.1]}\n"
+        "services:\n  a: {title: A, url: https://a.example.com, host: box}\n"
+        "columns:\n- - group: Work\n    items: [a]\n"
+    )
+    entry = {"subject": "service:a", "state": "fail", "problem": "disk <full>", "action": "prune"}
+    payload = PAYLOAD | {"title": "Box <health>", "entries": [entry]}
+    assert client.post("/push/report/health-box", json=payload, headers=AUTH).status_code == 200
+    left = client.get("/partials/side/left").text
+    assert "Box &lt;health&gt;" not in left  # act-now already shows A's line
+
+    watch = client.app.state.watch  # type: ignore[attr-defined]  # Starlette types .app as ASGIApp
+    watch.publish("checker", {"host:box": Finding("fail", "not answering ping", datetime.now(UTC))})
+    left = client.get("/partials/side/left").text
+    assert left.count("disk &lt;full&gt;") == 1 and "Box &lt;health&gt;" in left
+    assert "<full>" not in left
+
+
+def test_an_x_dismisses_a_yellow_line_until_midnight(settings: Settings) -> None:
+    settings.data_dir.mkdir()
+    (settings.data_dir / "page.yaml").write_text(
+        "services:\n  a: {title: A, url: https://a.example.com, host: box, check: false}\n"
+        "columns:\n- - group: Work\n    items: [a]\n"
+    )
+    client = TestClient(create_app(settings))
+    entries = [
+        {"subject": "service:a", "state": "warn", "problem": "slow & old", "action": "look"},
+        {"subject": "host:far", "state": "fail", "problem": "on fire", "action": "run"},
+    ]
+    assert (
+        client.post("/push/report/health-box", json=PAYLOAD | {"entries": entries}, headers=AUTH)
+    ).status_code == 200
+    left = client.get("/partials/side/left").text
+    assert left.count('class="dismiss"') == 1  # the warning has an X; red has none
+    assert 'hx-post="/dismiss?subject=service%3Aa&amp;problem=slow%20%26%20old"' in left
+
+    assert (
+        client.post("/dismiss", params={"subject": "host:far", "problem": "on fire"}).status_code
+        == 404
+    )
+    assert (
+        client.post("/dismiss", params={"subject": "service:a", "problem": "other"}).status_code
+        == 404
+    )
+    done = client.post("/dismiss", params={"subject": "service:a", "problem": "slow & old"})
+    assert done.status_code == 204 and done.headers["HX-Trigger"] == "jikido-status"
+
+    restarted = TestClient(create_app(settings))
+    left = restarted.get("/partials/side/left").text
+    assert "slow &amp; old" not in left and "on fire" in left
+    grid = restarted.get("/partials/grid").text
+    assert 'data-key="a"' in grid and 'class="warn"' not in grid  # no yellow name
+    assert 'aria-label="Maintenance"' not in left
+    changed = [{"subject": "service:a", "state": "warn", "problem": "disk full", "action": "prune"}]
+    restarted.post("/push/report/health-box", json=PAYLOAD | {"entries": changed}, headers=AUTH)
+    assert "disk full" in restarted.get("/partials/side/left").text  # a new problem shows
+    assert 'data-key="a" class="warn"' in restarted.get("/partials/grid").text

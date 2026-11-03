@@ -42,7 +42,7 @@ def test_picture_states_and_lines() -> None:
     )
     picture = watch.picture({"a": item("a", where="on box"), "b": item("b"), "c": item("c")})
     assert picture.states == {"a": "fail", "b": "warn", "c": "ok"}
-    assert picture.act_now == [Line("A", "answered 502", LATE, "on box")]
+    assert picture.act_now == [Line("A", "answered 502", LATE, "on box", subject=service("a"))]
 
 
 def test_a_host_down_collapses() -> None:
@@ -67,13 +67,48 @@ def test_a_host_down_collapses() -> None:
     picture = watch.picture(watched)
     assert picture.states == {"a": "fail", "b": "fail", "c": "fail", "d": "ok", "z": "fail"}
     assert picture.act_now == [
-        Line("Z", "answered 500", EARLY, ""),
-        Line("box", "not answering ping", LATE, "2 services on it"),
-        Line("tiny", "not answering ping", LATE, "1 service on it"),
+        Line("Z", "answered 500", EARLY, "", subject=service("z")),
+        Line("box", "not answering ping", LATE, "2 services on it", subject=host("box")),
+        Line("tiny", "not answering ping", LATE, "1 service on it", subject=host("tiny")),
     ]
 
 
 def test_a_host_down_with_nothing_on_the_page() -> None:
     watch = Watch()
     watch.publish("checker", {host("box"): Finding("fail", "not answering ping", LATE)})
-    assert watch.picture({}).act_now == [Line("box", "not answering ping", LATE, "")]
+    assert watch.picture({}).act_now == [
+        Line("box", "not answering ping", LATE, "", subject=host("box"))
+    ]
+
+
+def test_a_host_warning_stays_on_the_host() -> None:
+    watch = Watch()
+    watch.publish("report:health", {host("box"): Finding("warn", "reboot pending", EARLY)})
+    picture = watch.picture({"a": item("a", on="box"), "b": item("b", on="box")})
+    assert picture.states == {"a": "ok", "b": "ok"}
+    assert picture.maintenance == [
+        Line("box", "reboot pending", EARLY, "2 services on it", subject=host("box"), state="warn")
+    ]
+    watch.publish("checker", {host("box"): Finding("fail", "not answering ping", LATE)})
+    assert watch.picture({"a": item("a", on="box")}).states == {"a": "fail"}
+
+
+def test_quiet_drops_dismissed_warnings_only() -> None:
+    watch = Watch()
+    watch.publish(
+        "report:health",
+        {
+            host("box"): Finding("warn", "reboot pending", EARLY),
+            service("a"): Finding("warn", "slow", EARLY),
+            service("b"): Finding("fail", "down", EARLY),
+        },
+    )
+    quiet = watch.quiet({(host("box"), "reboot pending"), (service("b"), "down")})
+    assert quiet.worst(host("box")) is None
+    assert quiet.worst(service("a")) is not None  # not dismissed
+    found = quiet.worst(service("b"))
+    assert found is not None and found.state == "fail"  # red is never dismissed
+    assert watch.worst(host("box")) is not None  # the original is untouched
+    changed = Watch()
+    changed.publish("r", {host("box"): Finding("warn", "disk 91% full", LATE)})
+    assert changed.quiet({(host("box"), "reboot pending")}).worst(host("box")) is not None

@@ -140,7 +140,8 @@ Widget = Annotated[str, AfterValidator(widget_name)]
 
 class Widgets(Strict):
     """What sits in the columns beside the grid, top to bottom. Act-now cannot be hidden: when
-    neither side names it, it heads the left."""
+    neither side names it, it heads the left. Every status widget not placed goes on the left:
+    act-now, then Maintenance, then the reports."""
 
     left: list[Widget] = []
     right: list[Widget] = []
@@ -164,7 +165,7 @@ class Widgets(Strict):
         if "maintenance" not in self.left + self.right:
             left.append("maintenance")
         if not any(widget == "reports" or widget.startswith("report:") for widget in left + right):
-            right.append("reports")
+            left.append("reports")
         return {"left": left, "right": right}
 
 

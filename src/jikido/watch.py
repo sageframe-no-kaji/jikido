@@ -2,10 +2,11 @@
 
 A source publishes its whole set of findings each time it looks, replacing the last; nothing
 here depends on having seen an event. A subject is `service:<key>` or `host:<name>`, and the
-picture takes the worst state any source gives it.
+picture takes the worst state any source gives it. A host that fails turns everything on it red;
+a host's warning stays on the host's own line.
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Literal
@@ -35,13 +36,16 @@ class Watched:
 
 @dataclass(frozen=True)
 class Line:
-    """One act-now line."""
+    """One line in act-now, Maintenance or a report widget; subject and state let a yellow
+    line be dismissed."""
 
     title: str
     problem: str
     since: datetime
     where: str
     link: str | None = None
+    subject: str = ""
+    state: State = "fail"
 
 
 @dataclass(frozen=True)
@@ -74,6 +78,19 @@ class Watch:
         copied._layers = self._layers.copy()
         return copied
 
+    def quiet(self, dismissed: Collection[tuple[str, str]]) -> "Watch":
+        """A copy without the warnings dismissed by (subject, problem); red is never dropped."""
+        quieted = Watch()
+        quieted._layers = {
+            source: {
+                subject: finding
+                for subject, finding in layer.items()
+                if finding.state != "warn" or (subject, finding.problem) not in dismissed
+            }
+            for source, layer in self._layers.items()
+        }
+        return quieted
+
     def subjects(self) -> set[str]:
         return {subject for layer in self._layers.values() for subject in layer}
 
@@ -103,7 +120,8 @@ class Watch:
 
     def picture(self, watched: Mapping[str, Watched]) -> Picture:
         """Each watched item's state, and act-now: one line per red item, except that a host
-        that is down takes one line for itself and turns everything on it red."""
+        that is down takes one line for itself and turns everything on it red. A host's
+        warning is its own Maintenance line and leaves its services' states alone."""
         down = self.failing_hosts()
         states: dict[str, State] = {}
         red: list[Line] = []
@@ -116,12 +134,7 @@ class Watch:
                 states[key] = "fail"
                 continue
             own = self.worst(service(key))
-            parent = self.worst(host(item.host)) if item.host else None
-            states[key] = max(
-                (found.state for found in (own, parent) if found),
-                key=RANK.__getitem__,
-                default="ok",
-            )
+            states[key] = own.state if own else "ok"
         for subject in self.subjects():
             finding = self.worst(subject)
             if finding is None or finding.state == "ok":
@@ -136,7 +149,13 @@ class Watch:
                 count = on_host.get(key, 0)
                 where = f"{count} service{'s' if count != 1 else ''} on it" if count else ""
             line = Line(
-                title, finding.problem, finding.since, finding.action or where, finding.link
+                title,
+                finding.problem,
+                finding.since,
+                finding.action or where,
+                finding.link,
+                subject,
+                finding.state,
             )
             (red if finding.state == "fail" else yellow).append(line)
         for lines in (red, yellow):

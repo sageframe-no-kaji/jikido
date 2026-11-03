@@ -129,6 +129,10 @@ img.icon { object-fit: contain; padding: 0.15rem; }
 /* Act-now: never hidden, gone when nothing is red. */
 .act-now { border-left: 3px solid var(--red); }
 .widget ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
+/* The X on a yellow line: hides it until midnight. Red has none. */
+.widget .dismiss { float: right; margin: -0.15rem -0.4rem 0 0.4rem; padding: 0 0.35rem; font: inherit; font-size: 1.1rem; line-height: 1.2; color: var(--accent); background: none; border: 0; border-radius: 3px; cursor: pointer; }
+.widget .dismiss:hover { color: var(--ink); background: var(--rule); }
+.widget .dismiss:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .act-now .what { font-weight: 700; color: var(--red); }
 .widget .what { font-weight: 700; }
 .widget .where { display: block; color: var(--accent); font-size: 0.85rem; }

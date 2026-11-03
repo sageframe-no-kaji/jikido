@@ -53,8 +53,8 @@ invalid documents 422, with the field or problem named.
 
 `service:<key>` matches a service key in the inventory or `page.yaml`, even when
 its checker is off. `host:<name>` matches the inventory or a page service's host:
-a warning colours its services yellow; a failure colours them red and collapses
-them into one act-now line for the host. Use a host failure only for a host that
+a warning is the host's own Maintenance line and leaves its services alone; a
+failure colours them red and collapses them into one act-now line for the host. Use a host failure only for a host that
 is unavailable. A failed check of one component belongs to a separate subject,
 such as `health:box/kernel` or `backup:home`, so it does not claim all services
 on that host are down.
@@ -89,12 +89,17 @@ repair it.
 
 ## Widgets
 
-Act-now shows red subjects; maintenance shows yellow subjects. Reports show
-each reporter's own non-ok entries and any silence warning. All disappear when
-they have nothing to say. Their titles, problems and actions render as escaped
-text. Placement is configured under `widgets:` in [page.yaml](page.md#widgets).
-Act-now and maintenance default left, with reports on the right; `report:<name>`
-places just one reporter instead of the default set.
+Act-now shows red subjects; maintenance shows yellow subjects. A report widget
+shows the reporter's own non-ok entries that act-now and maintenance do not
+already show, matched by title and problem; a line shown there is not repeated.
+All disappear when they have nothing to say. Their titles, problems and actions
+render as escaped text. Placement is configured under `widgets:` in
+[page.yaml](page.md#widgets). All default to the left: act-now, maintenance,
+then reports; `report:<name>` places just one reporter instead of the default set.
+
+A yellow line can be dismissed with its × until midnight in the page's time zone,
+by subject and problem; a different problem shows at once. Red cannot be
+dismissed. See [page.yaml](page.md#dismissing-yellow).
 
 ## Producers
 
