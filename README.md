@@ -4,7 +4,7 @@
 
 > Jikidō is a start page for a homelab. The page opens with the cursor in a search bar: type a few letters and press Return to open a service or bookmark, or type anything else to search your SearXNG. Below the bar are your services in groups you arrange, and your task lists. Jikidō checks every service and host, reads Komodo and Uptime Kuma if you run them, and accepts reports from scripts on other machines. When everything is fine it shows nothing about status. When something needs maintenance its name turns yellow. When something is down its name turns red, and a pane at the top says what is wrong and what to do.
 
-**Status:** In development as of November 2026. The intake, page, bar, password-protected editing, icons, checker, pushed reports, Jikidō's own inventory format and devices are built and deployed. Quieter yellow is next (a warning stays on its own line, and you can dismiss it for the day), then the lists and generated items, then v1.0 acceptance; the Komodo and Kuma readers follow v1.0.
+**Status:** In development as of November 2026. The intake, page, bar, password-protected editing, icons, checker, pushed reports, Jikidō's own inventory format and devices are built and deployed. The lists and generated items are next, then v1.0 acceptance; the Komodo and Kuma readers follow v1.0.
 
 ## What Jikidō does
 
@@ -76,8 +76,8 @@ Python 3.12+ with uv. FastAPI serves the pages and the push API. Jinja2 renders 
 
 | | |
 |---|---|
-| Now | Header, weather, configurable message rotation, groups in `page.yaml` ([format](docs/page.md)), the bar and `?q=`. Password-protected editing, drag and drop, links, icons and new inventory services. Inventory, in Jikidō's own format ([format](docs/inventory.md)), and page sets pushed in and served; hosts can be declared in `page.yaml` alone. The checker checks services and hosts every 15 seconds, confirms failures with a second attempt, and shows grey dots or red names with act-now in a side column. Host failures collapse into one act-now line. Validated reports persist across restart, detect silence, carry actions and links, and appear in maintenance and report widgets even without checker targets. Devices have a page in the menu and are found in the bar after `@`. |
-| Next | Quieter yellow, the lists, generated items from State Memory, then v1.0 acceptance: browser use, live reboot-cycle and search witnesses, and retirement of the previous start page. |
+| Now | Header, weather, configurable message rotation, groups in `page.yaml` ([format](docs/page.md)), the bar and `?q=`. Password-protected editing, drag and drop, links, icons and new inventory services. Inventory, in Jikidō's own format ([format](docs/inventory.md)), and page sets pushed in and served; hosts can be declared in `page.yaml` alone. The checker checks services and hosts every 15 seconds, confirms failures with a second attempt, and shows grey dots or red names with act-now in a side column. Host failures collapse into one act-now line. Validated reports persist across restart, detect silence, carry actions and links, and appear in maintenance and report widgets even without checker targets. Devices have a page in the menu and are found in the bar after `@`. A host's warning stays on its own line, nothing is said twice, and a yellow line can be dismissed until midnight. |
+| Next | The lists, generated items from State Memory, then v1.0 acceptance: browser use, live reboot-cycle and search witnesses, and retirement of the previous start page. |
 | Later | Public release; the Komodo and Kuma readers. |
 
 ## Installation
