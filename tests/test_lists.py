@@ -273,3 +273,8 @@ def test_resetter_reads_the_page_clock(store: ListsFile) -> None:
     london = Resetter(store, lambda: (LONDON, FOUR), clock=lambda: now)
     assert london.tick() is True
     assert store.path.read_text() == "## T\n"
+
+
+def test_the_starter_is_one_empty_list() -> None:
+    tasks = parse(lists.STARTER)
+    assert [(t.title, t.items) for t in tasks.lists] == [("Today", [])]

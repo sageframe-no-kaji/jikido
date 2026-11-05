@@ -43,8 +43,8 @@ same heading takes `-2`. See [`page.yaml`](page.md#widgets).
 ## The Lists page
 
 **Lists** in the menu opens `/lists`: the whole file in a text box, with a Save button. With no
-`tasks.md`, the box holds `## Today` and nothing is written until Save. `/tasks.md` serves the
-file as it is, to read or download.
+`tasks.md`, the box holds the format as an HTML comment and an empty `## Today`; nothing is
+written until Save. `/tasks.md` serves the file as it is, to read or download.
 
 Reading needs no password. Save needs the edit session (the pencil on the page). With no
 `JIKIDO_EDIT_PASSWORD`, the box is read-only. Save writes the box as typed, with line endings

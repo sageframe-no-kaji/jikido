@@ -28,7 +28,20 @@ from jikido.storage import write_atomic
 
 FILE = "tasks.md"
 RECORD = "lists-reset.json"
-STARTER = "## Today\n"
+# A new file opens with the format as an HTML comment: kept, never shown, hidden by renderers.
+# No line in it may start with `## `, or the parser would read a list there.
+STARTER = """\
+<!--
+Jikidō lists. Each "##" heading starts a list, shown as a widget.
+  - [ ] an item        - [x] ticked: hidden now, removed at 04:00
+  - [ ] stretch #daily  repeats: unticked at 04:00 instead
+An indented line under an item is a note: kept, not shown.
+Anything else, like this comment, is kept and never shown.
+Format: docs/lists.md
+-->
+
+## Today
+"""
 MAX_BYTES = 1024 * 1024
 CHECK_SECONDS = 60
 

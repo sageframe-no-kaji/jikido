@@ -1,6 +1,7 @@
 """The page: header, grid, the bar's item and device lists, `?q=`, partials, icons and the
 devices page."""
 
+import html as html_module
 import json
 import re
 from datetime import UTC, datetime
@@ -14,7 +15,7 @@ from fastapi import FastAPI
 from fastapi.templating import Jinja2Templates
 from fastapi.testclient import TestClient
 
-from jikido import views
+from jikido import lists, views
 from jikido.app import PACKAGE_DIR, create_app
 from jikido.config import Settings
 from jikido.page import PageStore
@@ -376,7 +377,8 @@ def test_lists_page_with_no_file(settings: Settings, dataset: Path) -> None:
     client = lists_client(settings)
     html = client.get("/lists").text
     text, sent = box(html)
-    assert text == "## Today\n" and 'type="submit"' in html and "readonly" not in html
+    assert html_module.unescape(text) == lists.STARTER and 'type="submit"' in html
+    assert "readonly" not in html
     assert not (dataset / "tasks.md").exists()
     assert client.get("/tasks.md").status_code == 404
     response = client.post("/lists", data={"fingerprint": sent, "text": "## Today\r\n- [ ] a\r\n"})

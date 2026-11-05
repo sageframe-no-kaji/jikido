@@ -300,8 +300,11 @@ img.icon { object-fit: contain; padding: 0.15rem; }
 .results a:not([href]) { cursor: pointer; }
 
 /* A list widget: its unticked items, plain text, file order */
-.widget.list li { padding-left: 1.1rem; text-indent: -1.1rem; }
-.widget.list li::before { content: "○"; display: inline-block; width: 1.1rem; text-indent: 0; color: var(--accent); }
+.widget.list li { position: relative; padding-left: 1.4rem; }
+.widget.list li::before {
+  content: ""; position: absolute; left: 0; top: 0.2em; width: 0.8em; height: 0.8em;
+  box-sizing: border-box; border: 1.5px solid var(--accent); border-radius: 2px;
+}
 
 /* The lists page: the whole of tasks.md in one text box */
 .lists-page h1 { margin: 0.5rem 0 1.25rem; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; color: var(--accent); }
