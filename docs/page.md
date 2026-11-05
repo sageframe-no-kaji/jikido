@@ -37,6 +37,10 @@ columns:                        # the grid: a list of columns, each a list of pa
 widgets:                        # the columns beside the grid, top to bottom
   left: [act-now, maintenance, reports]  # the defaults: every status widget on the left
   right: []                     # reports may be report:<reporter> for an individual report
+                                # every list in tasks.md goes on the right unless placed here
+
+lists:                          # the lists in tasks.md (lists.md)
+  reset: "04:00"                # when the daily reset runs, on the header's clock (the default)
 
 bookmarks:                      # anything that is not a service
   vine: {title: Amazon Vine, url: https://www.example.com/vine}
@@ -80,6 +84,7 @@ Every field the file takes. Anything else is refused.
 | `columns` | `group` | a pane's title |
 | | `items` | the keys it holds, in order |
 | `widgets` | `left`, `right` | widget names, top to bottom |
+| `lists` | `reset` | when the [lists](lists.md)' daily reset runs, as `HH:MM` in `timezone`; default `04:00` |
 | `bookmarks` | `title`, `url` | a link that is not a service |
 | `services` | `title`, `url` | a service defined here |
 | | `host` | the host it runs on; when that host is down it turns red with it |
@@ -91,7 +96,7 @@ Every field the file takes. Anything else is refused.
 | `notes` | | key → what act-now says to do when it is red |
 | `dismissed` | | inventory keys kept out of the New pane |
 
-Edit mode never writes `hosts:` or `widgets:`; edit them by hand. Every page edit keeps them as
+Edit mode never writes `hosts:`, `widgets:` or `lists:`; edit them by hand. Every page edit keeps them as
 written.
 
 ## Items
@@ -152,6 +157,7 @@ between the header and the grid and the right's below the grid.
 | `maintenance` | yellow subjects and reporters that have gone silent | nothing is yellow |
 | `reports` | one widget per report, with what it says that act-now and Maintenance do not already show | it has nothing else to say |
 | `report:<reporter>` | just the named reporter, the same way | that report has nothing else to say |
+| `list:<list>` | one list from [`tasks.md`](lists.md): its heading and unticked items | never; an empty list shows its heading |
 
 Act-now cannot be hidden: when neither side names it, it heads the left. A widget named twice is
 refused. Maintenance defaults to the left unless placed elsewhere. When no report widget is
@@ -159,6 +165,10 @@ named, `reports` defaults to the left, below Maintenance. Naming `report:<report
 set with your selection; unselected failures still appear in act-now or maintenance.
 Choose `reports` or individual `report:<reporter>` widgets; combining them is refused
 so a report is not shown twice.
+
+A list's key is its heading in lower case with its words joined by `-`: `## Sageframe next` is
+`list:sageframe-next`. Every list not named goes on the right, below what is placed there, in
+the order of `tasks.md`. A list named here that the file does not have shows nothing.
 
 [Pushed reports](reports.md) also colour service and host names when the checker is off.
 A host warning is the host's own Maintenance line and leaves its services' dots grey; a host

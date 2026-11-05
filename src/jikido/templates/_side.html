@@ -3,6 +3,8 @@
     {% with reports = report_widgets.values() %}{% include "widgets/reports.html" %}{% endwith %}
   {% elif widget.startswith("report:") %}
     {% with reports = [report_widgets[widget[7:]]] if widget[7:] in report_widgets else [] %}{% include "widgets/reports.html" %}{% endwith %}
+  {% elif widget.startswith("list:") %}
+    {% with tasklist = lists.get(widget[5:]) %}{% if tasklist %}{% include "widgets/list.html" %}{% endif %}{% endwith %}
   {% else %}
     {% include "widgets/" ~ widget ~ ".html" %}
   {% endif %}

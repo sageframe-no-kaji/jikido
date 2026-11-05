@@ -1,5 +1,6 @@
 """page.yaml: the schema, URL handling, and the last good parse."""
 
+from datetime import time
 from pathlib import Path
 
 import pytest
@@ -107,11 +108,36 @@ def test_store_unreadable(tmp_path: Path) -> None:
 
 
 def test_widgets() -> None:
-    assert Page().widgets.sides == {"left": ["act-now", "maintenance", "reports"], "right": []}
+    assert Page().widgets.sides() == {"left": ["act-now", "maintenance", "reports"], "right": []}
     moved = parse("widgets: {right: [act-now]}\n").widgets
-    assert moved.sides == {"left": ["maintenance", "reports"], "right": ["act-now"]}
+    assert moved.sides() == {"left": ["maintenance", "reports"], "right": ["act-now"]}
     named = parse("widgets: {left: [report:backups], right: [maintenance]}\n").widgets
-    assert named.sides == {"left": ["act-now", "report:backups"], "right": ["maintenance"]}
+    assert named.sides() == {"left": ["act-now", "report:backups"], "right": ["maintenance"]}
+
+
+def test_lists_not_placed_go_on_the_right_in_file_order() -> None:
+    widgets = parse("widgets: {left: [list:sageframe-next], right: [maintenance]}\n").widgets
+    assert widgets.sides(["today", "sageframe-next", "later"]) == {
+        "left": ["act-now", "list:sageframe-next", "reports"],
+        "right": ["maintenance", "list:today", "list:later"],
+    }
+    assert Page().widgets.sides(["today"])["right"] == ["list:today"]
+
+
+def test_lists_reset() -> None:
+    assert Page().lists.reset == "04:00"
+    assert Page().lists.at == time(4, 0)
+    assert parse('lists: {reset: "06:30"}\n').lists.at == time(6, 30)
+    assert parse("lists: {reset: 04:00}\n").lists.at == time(4, 0)
+    assert parse("lists: {reset: 14:30}\n").lists.at == time(14, 30)  # YAML 1.1 reads 870
+
+
+@pytest.mark.parametrize(
+    "text", ['lists: {reset: "4am"}\n', 'lists: {reset: "24:00"}\n', "lists: {reset: true}\n"]
+)
+def test_lists_reset_refused(text: str) -> None:
+    with pytest.raises(ValueError, match=r"lists\.reset"):
+        parse(text)
 
 
 @pytest.mark.parametrize(
@@ -121,6 +147,9 @@ def test_widgets() -> None:
         ("widgets: {left: [clock]}\n", "widgets.left.0"),
         ("widgets: {left: [reports], right: [report:backups]}\n", "not both"),
         ("widgets: {top: []}\n", "widgets.top"),
+        ("widgets: {right: [list:Today]}\n", "list:<list>"),
+        ("widgets: {right: [list:today, list:today]}\n", "placed more than once: list:today"),
+        ("lists: {hour: 4}\n", "lists.hour"),
     ],
 )
 def test_widgets_refused(text: str, problem: str) -> None:

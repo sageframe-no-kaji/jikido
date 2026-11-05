@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lists · Jikidō</title>
+  <link rel="stylesheet" href="{{ asset('page.css') }}">
+</head>
+<body>
+  <main class="lists-page">
+    <p class="back"><a href="/">← Jikidō</a></p>
+    <h1>Lists</h1>
+    {% for notice in notices %}<p class="notice">{{ notice }}</p>{% endfor %}
+    <form method="post" action="/lists">
+      <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
+      <textarea name="text" rows="24" spellcheck="false" aria-label="tasks.md"{% if not can_save %} readonly{% endif %}>
+{{ text }}</textarea>
+      <p class="actions">
+        {% if can_save %}<button type="submit">Save</button>{% endif %}
+        {% if stale %}<a class="button" href="/lists">Load the current file</a>{% endif %}
+        <a href="/tasks.md">tasks.md</a>
+        {% if not can_save %}<span class="hint">{% if editable %}To save, sign in with the pencil on the page.{% else %}Read only: editing is off.{% endif %}</span>{% endif %}
+      </p>
+    </form>
+  </main>
+</body>
+</html>

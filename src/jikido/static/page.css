@@ -298,3 +298,27 @@ img.icon { object-fit: contain; padding: 0.15rem; }
 .devices .inactive td { color: var(--accent); }
 .devices .status { margin-left: 0.4rem; font-size: 0.8em; color: var(--yellow-ink); }
 .results a:not([href]) { cursor: pointer; }
+
+/* A list widget: its unticked items, plain text, file order */
+.widget.list li { padding-left: 1.1rem; text-indent: -1.1rem; }
+.widget.list li::before { content: "○"; display: inline-block; width: 1.1rem; text-indent: 0; color: var(--accent); }
+
+/* The lists page: the whole of tasks.md in one text box */
+.lists-page h1 { margin: 0.5rem 0 1.25rem; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; color: var(--accent); }
+.lists-page .back { font-size: 0.9rem; color: var(--accent); }
+.lists-page .back a:hover { color: var(--ink); }
+.lists-page .notice { margin: 0 0 1rem; }
+.lists-page textarea {
+  box-sizing: border-box; width: 100%; min-height: 24rem; padding: 0.6rem 0.8rem;
+  font-family: ui-monospace, monospace; font-size: 0.9rem; line-height: 1.5; color: var(--ink);
+  background: var(--lift); border: 1px solid var(--rule); border-radius: 4px; resize: vertical;
+}
+.lists-page textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lists-page textarea[readonly] { background: var(--box); }
+.lists-page .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; font-size: 0.9rem; color: var(--accent); }
+.lists-page button, .lists-page .button {
+  padding: 0.35rem 0.8rem; font: inherit; font-weight: 500; border-radius: 4px; cursor: pointer;
+}
+.lists-page button { color: var(--lift); background: var(--ink); border: 1px solid var(--ink); }
+.lists-page .button { color: var(--ink); border: 1px solid var(--rule); }
+.lists-page a:not(.button) { text-decoration: underline; text-underline-offset: 3px; }

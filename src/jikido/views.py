@@ -1,5 +1,5 @@
 """The page: the full page at `/`, its refreshed regions as partials, the devices page, the
-dataset's icons, and the page's writes to page.yaml behind the edit session.
+lists page and `tasks.md`, the dataset's icons, and the page's writes behind the edit session.
 
 `?q=` runs the bar's rule on the server and redirects, so a browser's address bar can use
 Jikidō as its search engine.
@@ -11,13 +11,14 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import PurePath
 from typing import Any, Literal
+from urllib.parse import parse_qs
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from jikido import checker, docs, icons, items, messages, pagefile, session, snooze
+from jikido import checker, docs, icons, items, lists, messages, pagefile, session, snooze
 from jikido.config import Settings
 from jikido.match import resolve
 from jikido.page import IMAGE_SUFFIXES, Header, Page, PageStore
@@ -117,6 +118,7 @@ def make_router(
     templates: Jinja2Templates,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     watch: Watch | None = None,
+    tasks: lists.ListsFile | None = None,
 ) -> APIRouter:
     """Routes that read the dataset and render; nothing here writes."""
     router = APIRouter()
@@ -124,6 +126,7 @@ def make_router(
     page_path = settings.data_dir / "page.yaml"
 
     watch = watch or Watch()
+    tasks = tasks or lists.ListsFile(settings.data_dir)
     report_store = ReportStore(settings.data_dir)
 
     def catalog() -> tuple[items.Catalog, list[str]]:
@@ -136,8 +139,15 @@ def make_router(
         )
         _, report_notices = report_store.load()
         _, device_notices = items.load_devices(settings.data_dir)
+        _, list_notices = tasks.load()
         return built, (
-            notices + problems + host_notices + device_notices + built.notices + report_notices
+            notices
+            + problems
+            + host_notices
+            + device_notices
+            + built.notices
+            + report_notices
+            + list_notices
         )
 
     def devices() -> list[items.DeviceEntry]:
@@ -257,7 +267,9 @@ def make_router(
 
     def side_context(built: items.Catalog, side: str) -> dict[str, Any]:
         current, _ = store.load()
-        return status(built) | {"widgets": current.widgets.sides[side]}
+        parsed, _ = tasks.load()
+        found = {task_list.key: task_list for task_list in parsed.lists} if parsed else {}
+        return status(built) | {"widgets": current.widgets.sides(list(found))[side], "lists": found}
 
     def need_session(request: Request) -> None:
         if not session.signed_in(settings, request):
@@ -306,6 +318,75 @@ def make_router(
         page, _ = store.load()
         snooze.dismiss(settings.data_dir, subject, problem, now, page.header.zone)
         return Response(status_code=204, headers={"HX-Trigger": "jikido-status"})
+
+    def lists_page(
+        request: Request,
+        text: str,
+        sent: str,
+        notices: list[str],
+        status_code: int = 200,
+        stale: bool = False,
+    ) -> Response:
+        context = {
+            "text": text,
+            "fingerprint": sent,
+            "notices": notices,
+            "stale": stale,
+            "editable": settings.edit_password is not None,
+            "can_save": session.signed_in(settings, request),
+        }
+        return templates.TemplateResponse(request, "lists.html", context, status_code=status_code)
+
+    @router.get("/lists", response_class=HTMLResponse)
+    def lists_view(request: Request, saved: bool = False) -> Response:
+        """The whole of tasks.md in a text box; with no file, a starting list."""
+        notices = ["Saved."] if saved else []
+        try:
+            data = tasks.read()
+        except OSError as exc:
+            return lists_page(request, "", "", [lists.cannot_read(exc)])
+        if data is None:
+            return lists_page(request, lists.STARTER, lists.fingerprint(b""), notices)
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            text = data.decode("utf-8", errors="replace")
+            notices.append(lists.REPLACED)
+        return lists_page(request, text, lists.fingerprint(data), notices)
+
+    @router.post("/lists", response_class=HTMLResponse)
+    async def save_lists(request: Request) -> Response:
+        """Save the text box, if tasks.md is still the file the box was filled from."""
+        if settings.edit_password is None:
+            raise HTTPException(403, "editing is off: JIKIDO_EDIT_PASSWORD is not set")
+        need_session(request)
+        form = parse_qs((await request.body()).decode("utf-8", errors="replace"))
+        sent = form.get("fingerprint", [""])[0]
+        text = form.get("text", [""])[0]
+        try:
+            await asyncio.to_thread(tasks.save, sent, text)
+        except pagefile.StaleError:
+            return lists_page(request, text, sent, [lists.STALE], 409, stale=True)
+        except pagefile.EditError as exc:
+            return lists_page(request, text, sent, [str(exc)], 413)
+        except OSError as exc:
+            return lists_page(request, text, sent, [f"tasks.md: cannot save: {exc.strerror}"], 500)
+        return RedirectResponse("/lists?saved=1", status_code=303)
+
+    @router.get("/tasks.md")
+    def tasks_md() -> Response:
+        """tasks.md as it is, to read or download."""
+        try:
+            data = tasks.read()
+        except OSError as exc:
+            raise HTTPException(404) from exc
+        if data is None:
+            raise HTTPException(404)
+        return Response(
+            data,
+            media_type="text/markdown; charset=utf-8",
+            headers={"X-Content-Type-Options": "nosniff"},
+        )
 
     @router.get("/devices", response_class=HTMLResponse)
     def devices_page(request: Request) -> Response:

@@ -259,9 +259,10 @@ devices:
 """
 
 
-def test_no_devices_no_menu(client: TestClient, dataset: Path) -> None:
+def test_no_devices_no_devices_link(client: TestClient, dataset: Path) -> None:
     html = client.get("/").text
-    assert 'href="/devices"' not in html and 'class="menu"' not in html
+    assert 'href="/devices"' not in html
+    assert 'class="menu"' in html and 'href="/lists"' in html  # Lists is always in the menu
     assert bar_items(html, "jikido-devices") == []
     assert client.get("/devices").status_code == 404
     (dataset / "inventory" / "devices.yaml").write_text("devices: {}\n")
@@ -294,3 +295,162 @@ def test_a_stale_devices_file_shows_a_notice(client: TestClient, dataset: Path) 
     (dataset / "inventory" / "devices.yaml").write_text("devices:\n  lamp: {room: Office}\n")
     assert "devices.lamp.room" in client.get("/partials/grid").text
     assert client.get("/devices").status_code == 404
+
+
+TASKS = """\
+Prose that is never shown.
+
+## Today
+- [ ] stretch #daily
+- [x] call the plumber
+- [ ] read <b>this</b>
+  a note under it
+
+## Sageframe next
+- [x] all done
+
+## Later
+- [ ] someday
+"""
+
+PASSWORD = "lists-password"
+
+
+def lists_client(settings: Settings, signed_in: bool = True) -> TestClient:
+    editable = Settings(settings.data_dir, settings.push_token, edit_password=PASSWORD)
+    client = TestClient(create_app(editable), base_url="https://testserver")
+    if signed_in:
+        assert client.post("/session", json={"password": PASSWORD}).status_code == 204
+    return client
+
+
+def box(html: str) -> tuple[str, str]:
+    """The text box's text and the fingerprint the page sends with it."""
+    text = html.split('aria-label="tasks.md"', 1)[1].split(">", 1)[1].split("</textarea>")[0]
+    sent = re.search(r'name="fingerprint" value="([^"]*)"', html)
+    assert sent is not None
+    return text.removeprefix("\n"), sent.group(1)
+
+
+def test_list_widgets_go_on_the_right(client: TestClient, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    right = client.get("/partials/side/right").text
+    assert "list:" not in client.get("/partials/side/left").text
+    titles = re.findall(r'aria-label="List: ([^"]+)"', right)
+    assert titles == ["Today", "Sageframe next", "Later"]
+    today = right.split('aria-label="List: Today"')[1].split("</section>")[0]
+    assert re.findall(r"<li>(.*?)</li>", today) == ["stretch", "read &lt;b&gt;this&lt;/b&gt;"]
+    assert "plumber" not in right and "#daily" not in right and "a note" not in right
+    done = right.split('aria-label="List: Sageframe next"')[1].split("</section>")[0]
+    assert "<h2>Sageframe next</h2>" in done and "<li>" not in done
+    assert 'aria-label="List: Later"' in client.get("/").text
+
+
+def test_list_widgets_placed_by_page_yaml(client: TestClient, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    page = dataset / "page.yaml"
+    page.write_text(page.read_text() + "widgets:\n  left: [list:later, list:gone]\n")
+    left = client.get("/partials/side/left").text
+    assert re.findall(r'aria-label="List: ([^"]+)"', left) == ["Later"]
+    right = client.get("/partials/side/right").text
+    assert re.findall(r'aria-label="List: ([^"]+)"', right) == ["Today", "Sageframe next"]
+
+
+def test_a_hand_tick_leaves_the_widget(client: TestClient, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    assert "<li>stretch</li>" in client.get("/partials/side/right").text
+    (dataset / "tasks.md").write_text(TASKS.replace("- [ ] stretch", "- [x] stretch"))
+    assert "<li>stretch</li>" not in client.get("/partials/side/right").text
+
+
+def test_an_unreadable_tasks_file_shows_a_notice(client: TestClient, dataset: Path) -> None:
+    (dataset / "tasks.md").write_bytes(b"## Caf\xe9\n- [ ] a\n")
+    html = client.get("/").text
+    assert "tasks.md: not UTF-8 text" in html.split('id="side-right"')[0]
+    assert "List:" not in html
+    lists_page = client.get("/lists").text
+    assert "not UTF-8" in lists_page and "## Caf\ufffd" in lists_page
+
+
+def test_lists_page_with_no_file(settings: Settings, dataset: Path) -> None:
+    client = lists_client(settings)
+    html = client.get("/lists").text
+    text, sent = box(html)
+    assert text == "## Today\n" and 'type="submit"' in html and "readonly" not in html
+    assert not (dataset / "tasks.md").exists()
+    assert client.get("/tasks.md").status_code == 404
+    response = client.post("/lists", data={"fingerprint": sent, "text": "## Today\r\n- [ ] a\r\n"})
+    assert response.status_code == 200 and str(response.url).endswith("/lists?saved=1")
+    assert "Saved." in response.text
+    assert (dataset / "tasks.md").read_bytes() == b"## Today\n- [ ] a\n"
+    assert "<li>a</li>" in client.get("/partials/side/right").text
+
+
+def test_tasks_md_is_served_as_it_is(client: TestClient, dataset: Path) -> None:
+    (dataset / "tasks.md").write_bytes(TASKS.encode() + b"\r\n")
+    response = client.get("/tasks.md")
+    assert response.content == TASKS.encode() + b"\r\n"
+    assert response.headers["content-type"] == "text/markdown; charset=utf-8"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    (dataset / "tasks.md").unlink()
+    (dataset / "tasks.md").mkdir()
+    assert client.get("/tasks.md").status_code == 404
+
+
+def test_lists_page_round_trips_a_leading_blank_line(settings: Settings, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text("\n" + TASKS)
+    client = lists_client(settings)
+    text, sent = box(client.get("/lists").text)
+    assert text == "\n" + TASKS.replace("<b>this</b>", "&lt;b&gt;this&lt;/b&gt;")
+    client.post("/lists", data={"fingerprint": sent, "text": "\n" + TASKS})
+    assert (dataset / "tasks.md").read_text() == "\n" + TASKS
+
+
+def test_lists_save_refuses_an_unseen_change(settings: Settings, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    client = lists_client(settings)
+    _, sent = box(client.get("/lists").text)
+    by_hand = TASKS.replace("- [ ] read", "- [x] read")
+    (dataset / "tasks.md").write_text(by_hand)
+    typed = TASKS + "- [ ] typed on the page\n"
+    response = client.post("/lists", data={"fingerprint": sent, "text": typed})
+    assert response.status_code == 409
+    assert "changed since this page read it" in response.text
+    text, kept = box(response.text)
+    assert "typed on the page" in text and kept == sent
+    assert 'href="/lists">Load the current file' in response.text
+    assert (dataset / "tasks.md").read_text() == by_hand
+    assert client.post("/lists", data={"fingerprint": kept, "text": typed}).status_code == 409
+
+
+def test_lists_save_needs_the_session(settings: Settings, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    client = lists_client(settings, signed_in=False)
+    html = client.get("/lists").text
+    assert "readonly" in html and 'type="submit"' not in html and "sign in with the pencil" in html
+    _, sent = box(html)
+    assert client.post("/lists", data={"fingerprint": sent, "text": ""}).status_code == 401
+    assert (dataset / "tasks.md").read_text() == TASKS
+
+
+def test_lists_are_read_only_with_editing_off(client: TestClient, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    html = client.get("/lists").text
+    assert "readonly" in html and "Read only: editing is off." in html
+    text, sent = box(html)
+    assert "## Sageframe next" in text
+    assert client.post("/lists", data={"fingerprint": sent, "text": ""}).status_code == 403
+    assert (dataset / "tasks.md").read_text() == TASKS
+
+
+def test_lists_save_refusals(settings: Settings, dataset: Path) -> None:
+    client = lists_client(settings)
+    _, sent = box(client.get("/lists").text)
+    big = "x" * (2 * 1024 * 1024)
+    response = client.post("/lists", data={"fingerprint": sent, "text": big})
+    assert response.status_code == 413 and "at most" in response.text
+    (dataset / "tasks.md").mkdir()
+    html = client.get("/lists").text
+    assert "tasks.md: cannot read:" in html
+    response = client.post("/lists", data={"fingerprint": sent, "text": "## Today\n"})
+    assert response.status_code == 500 and "tasks.md: cannot save:" in response.text

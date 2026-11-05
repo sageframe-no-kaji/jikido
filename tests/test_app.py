@@ -49,3 +49,13 @@ def test_main_reads_host_and_port(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen["host"] == "127.0.0.1"
     assert seen["port"] == 9001
     assert seen["factory"] is True
+
+
+def test_start_runs_a_reset_missed_while_down(settings: Settings) -> None:
+    data = settings.data_dir
+    data.mkdir(parents=True)
+    (data / "tasks.md").write_text("## Today\n- [x] stretch #daily\n- [x] done\n- [ ] open\n")
+    (data / "lists-reset.json").write_text('{"last": "2000-01-01T04:00:00+00:00"}')
+    with TestClient(create_app(settings)):
+        assert (data / "tasks.md").read_text() == "## Today\n- [ ] stretch #daily\n- [ ] open\n"
+    assert '"2000-' not in (data / "lists-reset.json").read_text()

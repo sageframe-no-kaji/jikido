@@ -1,0 +1,9 @@
+<section class="widget list" aria-label="List: {{ tasklist.title }}">
+  <h2>{{ tasklist.title }}</h2>
+  {% set unticked = tasklist.open %}
+  {% if unticked %}
+  <ul>
+    {% for item in unticked %}<li>{{ item.text }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>

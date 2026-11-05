@@ -130,7 +130,7 @@ def test_infra_pages(settings: Settings, client: TestClient) -> None:
         )
     ]
     html = client.get("/").text
-    assert 'aria-label="Infra pages"' in html and 'href="/docs/infra/rack/map.html"' in html
+    assert 'aria-label="Menu"' in html and 'href="/docs/infra/rack/map.html"' in html
     assert pages(settings.data_dir / "nothing") == []
 
 

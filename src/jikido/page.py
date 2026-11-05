@@ -5,6 +5,8 @@ The file is edited by hand until edit mode exists, so a bad edit must not take t
 """
 
 import re
+from collections.abc import Sequence
+from datetime import time
 from pathlib import Path
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -55,6 +57,32 @@ class Header(Strict):
     @property
     def zone(self) -> ZoneInfo:
         return ZoneInfo(self.timezone)
+
+
+class Lists(Strict):
+    """The lists in tasks.md: when the daily reset runs, on the page's clock."""
+
+    reset: str = "04:00"
+
+    @field_validator("reset", mode="before")
+    @classmethod
+    def unquoted(cls, value: object) -> object:
+        """YAML 1.1 reads an unquoted `14:30` as the base-60 number 870; read it back."""
+        if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < 1440:
+            return f"{value // 60:02d}:{value % 60:02d}"
+        return value
+
+    @field_validator("reset")
+    @classmethod
+    def clock_time(cls, value: str) -> str:
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value):
+            raise ValueError(f"reset is a time as HH:MM, not {value!r}")
+        return value
+
+    @property
+    def at(self) -> time:
+        hour, minute = self.reset.split(":")
+        return time(int(hour), int(minute))
 
 
 class Links(Strict):
@@ -132,7 +160,9 @@ def widget_name(value: str) -> str:
         return value
     if value.startswith("report:") and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", value[7:]):
         return value
-    raise ValueError("widget is act-now, maintenance, reports or report:<reporter>")
+    if value.startswith("list:") and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", value[5:]):
+        return value
+    raise ValueError("widget is act-now, maintenance, reports, report:<reporter> or list:<list>")
 
 
 Widget = Annotated[str, AfterValidator(widget_name)]
@@ -141,7 +171,8 @@ Widget = Annotated[str, AfterValidator(widget_name)]
 class Widgets(Strict):
     """What sits in the columns beside the grid, top to bottom. Act-now cannot be hidden: when
     neither side names it, it heads the left. Every status widget not placed goes on the left:
-    act-now, then Maintenance, then the reports."""
+    act-now, then Maintenance, then the reports. Every list not placed goes on the right, in
+    the order of tasks.md."""
 
     left: list[Widget] = []
     right: list[Widget] = []
@@ -156,8 +187,8 @@ class Widgets(Strict):
             raise ValueError("place reports or individual report widgets, not both")
         return self
 
-    @property
-    def sides(self) -> dict[str, list[str]]:
+    def sides(self, lists: Sequence[str] = ()) -> dict[str, list[str]]:
+        """Each side's widgets, top to bottom, given the keys of the lists in tasks.md."""
         left: list[str] = list(self.left)
         right: list[str] = list(self.right)
         if "act-now" not in self.left + self.right:
@@ -166,6 +197,7 @@ class Widgets(Strict):
             left.append("maintenance")
         if not any(widget == "reports" or widget.startswith("report:") for widget in left + right):
             left.append("reports")
+        right += [f"list:{key}" for key in lists if f"list:{key}" not in self.left + self.right]
         return {"left": left, "right": right}
 
 
@@ -174,6 +206,7 @@ class Page(Strict):
     links: Links = Field(default_factory=Links)
     columns: list[list[Group]] = []
     widgets: Widgets = Field(default_factory=Widgets)
+    lists: Lists = Field(default_factory=Lists)
     bookmarks: dict[str, Bookmark] = {}
     services: dict[str, PageService] = {}
     hosts: dict[str, PageHost] = {}

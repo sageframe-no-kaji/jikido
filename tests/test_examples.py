@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from jikido import checker, items
+from jikido import checker, items, lists
 from jikido.app import create_app
 from jikido.config import Settings
 from jikido.inventory import validate
@@ -110,3 +110,14 @@ def test_examples_use_documentation_addresses(name: str) -> None:
         for word in line.replace(",", " ").replace("[", " ").replace("]", " ").split():
             if word.count(".") == 3 and word.replace(".", "").isdigit():
                 assert word.startswith(("192.0.2.", "198.51.100.", "203.0.113.")), word
+
+
+def test_the_example_lists(settings: Settings) -> None:
+    client = dataset(settings.data_dir, with_inventory=False)
+    shutil.copy(EXAMPLES / "tasks.md", settings.data_dir / "tasks.md")
+    right = client.get("/partials/side/right").text
+    assert 'aria-label="List: Today"' in right and 'aria-label="List: Sageframe next"' in right
+    assert "<li>stretch</li>" in right and "water the plants" not in right
+    tasks = lists.parse((EXAMPLES / "tasks.md").read_text(encoding="utf-8"))
+    assert any(item.daily for item in tasks.lists[0].items)
+    assert tasks.render() == (EXAMPLES / "tasks.md").read_text(encoding="utf-8")

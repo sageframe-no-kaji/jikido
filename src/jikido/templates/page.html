@@ -39,13 +39,15 @@
     </div>
     <dialog id="editor-dialog" class="editor-dialog"></dialog>
     {% endif %}
-    {% if infra_pages or has_devices %}
     <details class="menu">
-      <summary class="corner-button" aria-label="Infra pages" title="Infra pages">
+      <summary class="corner-button" aria-label="Menu" title="Menu">
         <span class="mdi mdi-menu" aria-hidden="true"></span>
       </summary>
       <div class="menu-list">
-        {% if has_devices %}<ul><li><a href="/devices">Devices</a></li></ul>{% endif %}
+        <ul>
+          <li><a href="/lists">Lists</a></li>
+          {% if has_devices %}<li><a href="/devices">Devices</a></li>{% endif %}
+        </ul>
         {% for set_name, entries in infra_pages %}
         <p class="menu-set">{{ set_name }}</p>
         <ul>
@@ -54,7 +56,6 @@
         {% endfor %}
       </div>
     </details>
-    {% endif %}
   </nav>
   <main>
     <form class="bar{% if query %} open{% endif %}" x-data="bar" :class="{ open: q }"

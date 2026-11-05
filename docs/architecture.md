@@ -3,8 +3,9 @@
 How Jikidō is built, for someone deciding whether to run it or contribute to it. The README says
 what it does; this says how the parts fit.
 
-The page, editing, intake, checker, pushed reports, Jikidō's own inventory format and devices
-are built. The lists and generated items come before v1.0; the Komodo and Kuma readers follow it.
+The page, editing, intake, checker, pushed reports, Jikidō's own inventory format, devices and
+the lists file are built. Editing items from a list widget and generated items come before v1.0;
+the Komodo and Kuma readers follow it.
 
 ---
 
@@ -72,15 +73,15 @@ search engine.
   | Pane | Shows | Absent when |
   |---|---|---|
   | Group | services and bookmarks you picked, each with icon and host | never; you remove it |
-  | List | one section of `tasks.md` | the list is empty |
+  | List | one section of `tasks.md`: its unticked items | never; an empty list shows its heading |
   | Maintenance | every yellow subject | nothing is yellow |
   | Report | one pushed report, less what act-now and Maintenance already show | it has nothing else to say |
   | New services | inventory services not yet placed; running stacks Komodo sees that no inventory row names | nothing is waiting |
 
 - **Colour on items.** Red and yellow colour the item's name in place. Nothing moves or animates.
   No green.
-- **The menu.** Your pushed page sets, and a devices page: one table of the inventory's devices,
-  sorted by where, present only when there are devices.
+- **The menu.** The Lists page, your pushed page sets, and a devices page: one table of the
+  inventory's devices, sorted by where, present only when there are devices.
 - **Edit mode.** A toggle. Drag, add and remove panes, pick group members by checkbox, choose
   icons, edit bookmarks, header settings and messages.
 - **New services.** Each entry can be placed in a group or dismissed. Dismissals are stored by a
@@ -89,13 +90,18 @@ search engine.
 
 ### The lists
 
-`tasks.md` is a markdown checklist; each `##` section is one list pane. The page and any text
-editor are both editors.
+`tasks.md` is a markdown checklist in the data folder; each `##` section is one list widget,
+on the right by default. The page and any text editor are both editors: the Lists page in the
+menu opens the whole file as markdown, and `/tasks.md` serves it as it is. The format, the page
+and the reset: [docs/lists.md](lists.md).
 
-- **No lost edits.** Every write from the page carries what the page last read. If the file has
-  changed since, the write is refused and the pane reloads.
-- **Daily reset.** Once a day: items marked daily return unticked, ticked one-offs are removed,
-  unticked one-offs carry over. A reset missed while the service was down runs on start.
+- **Every line kept.** The parser keeps every line, so an unchanged file writes back byte for
+  byte and a write changes only the lines it means to.
+- **No lost edits.** Every write from the page carries a fingerprint of the file as the page
+  read it. If the file has changed since, the write is refused and what was typed is kept.
+- **Daily reset.** At 04:00 on the page's clock: items marked `#daily` return unticked, ticked
+  one-offs are removed, unticked one-offs carry over. The last reset is recorded beside the
+  file, so a reset missed while the service was down runs once on start.
 - **Generated items.** Reporters can add items to a list. They render in a different tone, cannot
   be ticked or edited, and are not written into `tasks.md`.
 
@@ -166,6 +172,7 @@ data/
                        devices.yaml                                   — intake only
   reports/<name>.json  last good report per reporter, time received   — intake only
   dismissed-yellow.json  yellow lines dismissed until midnight         — the page
+  lists-reset.json     when the lists last reset                      — the service
   docs/                pushed static pages                            — intake only
 ```
 

@@ -5,15 +5,17 @@ import contextlib
 import hashlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import time
 from functools import cache
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from jikido import checker, docs, intake, items, views
+from jikido import checker, docs, intake, items, lists, views
 from jikido.config import Settings
 from jikido.page import PageStore
 from jikido.watch import Watch
@@ -45,12 +47,25 @@ def create_app(
         return checker.targets(page, services, hosts)
 
     watcher = checker.Checker(watch, targets, checker.prober(weather.client))
+    tasks = lists.ListsFile(settings.data_dir)
+
+    def reset_when() -> tuple[ZoneInfo, time]:
+        page = store.load()[0]
+        return page.header.zone, page.lists.at
+
+    resetter = lists.Resetter(tasks, reset_when)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        tasks = [asyncio.create_task(weather.run()), asyncio.create_task(watcher.run())]
+        with contextlib.suppress(Exception):  # a reset missed while the service was down
+            await asyncio.to_thread(resetter.tick)
+        loops = [
+            asyncio.create_task(weather.run()),
+            asyncio.create_task(watcher.run()),
+            asyncio.create_task(resetter.run()),
+        ]
         yield
-        for task in tasks:
+        for task in loops:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
@@ -69,7 +84,9 @@ def create_app(
         return {"status": "ok"}
 
     app.mount("/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static")
-    app.include_router(views.make_router(settings, store, weather, templates, watch=watch))
+    app.include_router(
+        views.make_router(settings, store, weather, templates, watch=watch, tasks=tasks)
+    )
     app.include_router(intake.make_router(settings))
     app.include_router(docs.make_router(settings))
     return app
