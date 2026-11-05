@@ -537,6 +537,9 @@ def test_each_action_from_a_widget(settings: Settings, dataset: Path) -> None:
         assert response.status_code == 200, response.text
         return response
 
+    act("add", key="today", text="c1", under=True)
+    assert path.read_text() == "## Today\n- [ ] a\n- [ ] b\n  - [ ] b1\n- [ ] c\n  - [ ] c1\n"
+    act("delete", key="today", pos=2, sub=0)
     act("tick", key="today", pos=1, sub=0)
     assert path.read_text() == "## Today\n- [ ] a\n- [ ] b\n  - [x] b1\n- [ ] c\n"
     act("tick", key="today", pos=1, sub=0, done=False)  # the undo

@@ -50,7 +50,7 @@ same heading takes `-2`. See [`page.yaml`](page.md#widgets).
 ## Changing items on the page
 
 Signed in with the pencil, every list widget can change its items one at a time, with no edit
-mode. Signed out, the widgets only read, and the item routes answer 401 (403 when
+mode. On a phone, a tap does what a click does. Signed out, the widgets only read, and the item routes answer 401 (403 when
 `JIKIDO_EDIT_PASSWORD` is not set).
 
 - **Tick.** The box before an item ticks it in `tasks.md` and the item leaves the widget. For
@@ -59,8 +59,11 @@ mode. Signed out, the widgets only read, and the item routes answer 401 (403 whe
   included. Enter saves what you typed, Esc or a click elsewhere cancels. The × in the field
   deletes the item, with its notes and sub-items.
 - **Add.** The field at the foot of a widget adds an unticked item after the list's last item
-  and its lines. Type `#daily` at the end to make it daily.
-- **Reorder.** Drag an item. An item moves with its sub-items and notes; a sub-item moves among
+  and its lines. Type `#daily` at the end to make it daily. Tab in the field moves it under the
+  last item showing, and what you add there is a sub-item of that item. The field stays there
+  for the next one, until Shift-Tab brings it back to the top level.
+- **Reorder.** Drag an item; on a touch screen, press and hold it first, so a swipe still
+  scrolls the page. An item moves with its sub-items and notes; a sub-item moves among
   its item's sub-items. Nothing moves between lists or between levels by dragging.
 - **Change level.** In the edit field, Tab makes the item a sub-item of the nearest item showing
   above it, at the end of that item's sub-items; ticked items in between stay where they are. An

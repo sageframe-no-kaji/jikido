@@ -83,6 +83,10 @@ function prepare(root) {
       animation: 150,
       forceFallback: true,
       fallbackTolerance: 4,
+      // On a touch screen, press and hold to drag, so a tap stays a tap and a swipe scrolls.
+      delay: 250,
+      delayOnTouchOnly: true,
+      touchStartThreshold: 5,
       onStart() {
         dragging = true;
       },
@@ -93,7 +97,18 @@ function prepare(root) {
       },
     });
   }
+  // iOS Safari makes a tap on plain text a click only for an element with a click handler
+  // of its own; a handler on the document is not enough.
+  for (const text of root.querySelectorAll(".widget.list[data-editable] li.item > .text")) {
+    text.addEventListener("click", () => {
+      if (!dragging) openEdit(text.closest("li.item"));
+    });
+  }
   for (const undo of undos) placeUndo(root, undo);
+  for (const [key, under] of addLevels) {
+    const field = findWidget(key)?.querySelector(".list-add");
+    if (field) setUnder(field, under);
+  }
 }
 
 // Where a dragged item now sits, as the position it takes among its siblings, hidden ones too.
@@ -235,13 +250,30 @@ async function changeLevel(input, outward) {
   if (again) openEdit(again);
 }
 
+// The add field's level, by list: Tab puts it under the last item showing, Shift-Tab brings it
+// back. It survives redraws, so several sub-items can be typed in a row.
+const addLevels = new Map();
+
+function setUnder(field, under) {
+  field.classList.toggle("under", under);
+  field.placeholder = under ? "add a sub-item" : "add";
+  if (under) addLevels.set(widgetOf(field).dataset.key, true);
+  else addLevels.delete(widgetOf(field).dataset.key);
+}
+
+function addLevel(field, under) {
+  if (under && !widgetOf(field).querySelector("ul.items > li.top")) return;
+  setUnder(field, under);
+}
+
 async function addItem(input) {
   const widget = widgetOf(input);
   const text = input.value.trim();
   if (!text) return;
   input.disabled = true;
   const key = widget.dataset.key;
-  const result = await act("add", widget, { text });
+  const under = input.classList.contains("under");
+  const result = await act("add", widget, { text, under });
   const field = findWidget(key)?.querySelector(".list-add");
   if (!field) return;
   if (result && !result.ok) field.value = text; // refused: what was typed is kept
@@ -254,7 +286,6 @@ document.addEventListener("click", (event) => {
   const box = target.closest("button.tick");
   const undo = target.closest("button.undo-button");
   const remove = target.closest("button.list-delete");
-  const text = target.closest("li.item > .text");
   if (box) {
     tick(box.closest("li.item"));
   } else if (undo) {
@@ -263,8 +294,6 @@ document.addEventListener("click", (event) => {
     const li = remove.closest("li.item");
     dropUndos(widgetOf(li).dataset.key);
     act("delete", widgetOf(li), address(li));
-  } else if (text && !dragging) {
-    openEdit(text.closest("li.item"));
   }
 });
 
@@ -278,6 +307,10 @@ document.addEventListener("keydown", (event) => {
   if (input.matches(".widget.list .list-add") && event.key === "Enter") {
     event.preventDefault();
     addItem(input);
+  } else if (input.matches(".widget.list .list-add") && event.key === "Tab") {
+    // Tab never leaves a list field: Safari would take the focus to the address bar.
+    event.preventDefault();
+    addLevel(input, !event.shiftKey);
   } else if (input.matches(".widget.list .list-edit")) {
     if (event.key === "Enter") {
       event.preventDefault();

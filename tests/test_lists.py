@@ -600,3 +600,18 @@ def test_snapshot_fingerprints(store: ListsFile) -> None:
     store.path.unlink()
     store.path.mkdir()
     assert store.snapshot()[2] == ""
+
+
+def test_add_under_the_last_item_showing() -> None:
+    tasks = parse(LIST)
+    # four has no sub-items: the first takes two spaces.
+    assert lists.add(tasks, "today", "four-a", under=True) == LIST.replace(
+        "- [ ] four\n", "- [ ] four\n  - [ ] four-a\n"
+    )
+    # A ticked last item is passed over for the last one showing, whose sub-items set the lead.
+    text = "## A\n- [ ] a\n\t- [ ] a1\n  note\n- [x] b\n"
+    assert lists.add(parse(text), "a", "a2", under=True) == (
+        "## A\n- [ ] a\n\t- [ ] a1\n  note\n\t- [ ] a2\n- [x] b\n"
+    )
+    with pytest.raises(pagefile.EditError, match="no item showing"):
+        lists.add(parse("## A\n- [x] a\n"), "a", "x", under=True)

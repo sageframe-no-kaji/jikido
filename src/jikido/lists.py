@@ -287,15 +287,29 @@ def relocate(lines: list[str], run: range, at: int, moved: list[str]) -> list[st
     return lines[: run.start] + lines[run.stop : at] + moved + lines[at:]
 
 
-def add(tasks: Tasks, key: str, text: str) -> str:
-    """A new unticked item after the list's last item and its indented lines."""
+def sub_lead(tasks: Tasks, parent: Item) -> str:
+    """How a new sub-item of parent is indented: as its sub-items already are, or two spaces
+    when it is the first."""
+    return leading(tasks.lines[parent.subs[-1].line]) if parent.subs else SUB_LEAD
+
+
+def add(tasks: Tasks, key: str, text: str, under: bool = False) -> str:
+    """A new unticked item after the list's last item and its indented lines. Under, a new
+    unticked sub-item of the last item showing, after that item's lines."""
     task_list = find(tasks, key)
     words = one_line(text)
-    after = task_list.items[-1].end if task_list.items else task_list.line + 1
+    lead = ""
+    if under:
+        if not task_list.open:
+            raise pagefile.EditError("there is no item showing to go under")
+        parent = task_list.open[-1]
+        after, lead = parent.end, sub_lead(tasks, parent)
+    else:
+        after = task_list.items[-1].end if task_list.items else task_list.line + 1
 
     def change(lines: list[str]) -> list[str]:
         near = lines[after - 1]
-        return [*lines[:after], f"- [ ] {words}{ending(near)}", *lines[after:]]
+        return [*lines[:after], f"{lead}- [ ] {words}{ending(near)}", *lines[after:]]
 
     return rewrite(tasks, change)
 
@@ -361,9 +375,7 @@ def indent(tasks: Tasks, key: str, pos: int, text: str | None = None) -> str:
     task_list = find(tasks, key)
     parent = task_list.items[under(tasks, key, pos)]
     item = task_list.items[pos]
-    lead = SUB_LEAD
-    if parent.subs:
-        lead = leading(tasks.lines[parent.subs[-1].line])
+    lead = sub_lead(tasks, parent)
 
     def change(lines: list[str]) -> list[str]:
         own = lines[item.line] if text is None else retext(lines[item.line], text)

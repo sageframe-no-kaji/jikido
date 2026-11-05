@@ -87,6 +87,7 @@ class ListAction(BaseModel):
     text: str | None = None
     done: bool = True
     to: int = 0
+    under: bool = False
 
 
 LIST_ACTIONS = frozenset({"add", "tick", "edit", "delete", "move", "indent", "outdent"})
@@ -110,7 +111,7 @@ def list_change(action: str, body: ListAction, moved: list[str]) -> lists.Change
         return after
 
     changes: dict[str, lists.Change] = {
-        "add": lambda t: lists.add(t, body.key, body.text or ""),
+        "add": lambda t: lists.add(t, body.key, body.text or "", body.under),
         "tick": lambda t: lists.tick(t, body.key, body.pos, body.sub, body.done),
         "edit": lambda t: lists.edit(t, body.key, body.pos, body.sub, body.text or ""),
         "delete": lambda t: lists.delete(t, body.key, body.pos, body.sub),

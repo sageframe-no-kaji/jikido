@@ -301,23 +301,30 @@ img.icon { object-fit: contain; padding: 0.15rem; }
 
 /* A list widget: its unticked items, plain text, file order, sub-items indented under theirs.
    Signed in, the square is a box that ticks, the text opens a field, and a field adds. */
-.widget.list li { position: relative; padding-left: 1.4rem; }
+.widget.list { --tick: 1.05em; }
+.widget.list li { position: relative; padding-left: 1.7rem; }
+/* The box is centred on the item's first line, whose height is the line height (1.3). */
 .widget.list li.item::before {
-  content: ""; position: absolute; left: 0; top: 0.2em; width: 0.8em; height: 0.8em;
-  box-sizing: border-box; border: 1.5px solid var(--accent); border-radius: 2px;
+  content: ""; position: absolute; left: 0; top: calc((1.3em - var(--tick)) / 2);
+  width: var(--tick); height: var(--tick);
+  box-sizing: border-box; border: 1.5px solid var(--accent); border-radius: 3px;
 }
 .widget.list ul.subs { margin-top: 0.4rem; gap: 0.4rem; }
 .widget.list .daily { color: var(--accent); font-size: 0.85em; }
 .widget.list .notice { margin: 0 0 0.5rem; }
 .widget.list[data-editable] li.item::before { content: none; }
 .widget.list .tick {
-  position: absolute; left: 0; top: 0.2em; width: 0.8em; height: 0.8em; padding: 0;
-  box-sizing: border-box; border: 1.5px solid var(--accent); border-radius: 2px; background: none; cursor: pointer;
+  position: absolute; left: 0; top: calc((1.3em - var(--tick)) / 2);
+  width: var(--tick); height: var(--tick); padding: 0; font: inherit;
+  box-sizing: border-box; border: 1.5px solid var(--accent); border-radius: 3px; background: none; cursor: pointer;
 }
 .widget.list .tick:hover { background: var(--rule); }
 .widget.list .tick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .widget.list[data-editable] li.item > .text { cursor: text; }
 .widget.list[data-editable] li.top { cursor: grab; }
+/* Held to drag on a phone, an item selects no text and opens no callout. */
+.widget.list[data-editable] li.item { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.widget.list[data-editable] li.item input { -webkit-user-select: text; user-select: text; }
 .widget.list li.editing > .text, .widget.list li.editing > .daily { display: none; }
 .widget.list .edit-field { display: flex; gap: 0.3rem; align-items: center; }
 .widget.list input {
@@ -326,6 +333,7 @@ img.icon { object-fit: contain; padding: 0.15rem; }
 }
 .widget.list input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .widget.list .list-add { margin-top: 0.6rem; }
+.widget.list .list-add.under { margin-left: 1.7rem; width: calc(100% - 1.7rem); }
 .widget.list .list-add::placeholder { color: var(--accent); }
 .widget.list .list-delete {
   padding: 0 0.35rem; font: inherit; font-size: 1.1rem; line-height: 1.2; color: var(--accent);
