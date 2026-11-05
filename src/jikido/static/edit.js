@@ -29,6 +29,7 @@ function editMode() {
         this.signedIn = true;
         this.asking = false;
         this.error = "";
+        sessionChanged();
         this.start();
       } else {
         this.error = response.status === 503 ? "editing is off" : "wrong password";
@@ -37,6 +38,7 @@ function editMode() {
     async signOut() {
       await fetch("/session", { method: "DELETE" });
       this.signedIn = false;
+      sessionChanged();
       this.stop();
     },
     start() {
@@ -53,6 +55,11 @@ function editMode() {
       loadGrid(false);
     },
   };
+}
+
+// Signing in or out redraws the side columns, so the list widgets offer their actions or not.
+function sessionChanged() {
+  document.body.dispatchEvent(new Event("jikido-session"));
 }
 
 async function loadGrid(editing) {

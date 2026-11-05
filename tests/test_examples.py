@@ -117,7 +117,8 @@ def test_the_example_lists(settings: Settings) -> None:
     shutil.copy(EXAMPLES / "tasks.md", settings.data_dir / "tasks.md")
     right = client.get("/partials/side/right").text
     assert 'aria-label="List: Today"' in right and 'aria-label="List: Sageframe next"' in right
-    assert "<li>stretch</li>" in right and "water the plants" not in right
+    assert '<span class="text">stretch</span>' in right and "water the plants" not in right
+    assert '<li class="item sub" data-pos="1" data-sub="0">' in right  # under call the plumber
     tasks = lists.parse((EXAMPLES / "tasks.md").read_text(encoding="utf-8"))
     assert any(item.daily for item in tasks.lists[0].items)
     assert tasks.render() == (EXAMPLES / "tasks.md").read_text(encoding="utf-8")

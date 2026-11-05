@@ -2,7 +2,8 @@
 lists page and `tasks.md`, the dataset's icons, and the page's writes behind the edit session.
 
 `?q=` runs the bar's rule on the server and redirects, so a browser's address bar can use
-Jikidō as its search engine.
+Jikidō as its search engine. A list widget's item actions post to `/lists/item/<action>` and
+get their side column back.
 """
 
 import asyncio
@@ -16,7 +17,7 @@ from urllib.parse import parse_qs
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from jikido import checker, docs, icons, items, lists, messages, pagefile, session, snooze
 from jikido.config import Settings
@@ -71,6 +72,53 @@ class HeaderEdit(BaseModel):
 class MessagesEdit(BaseModel):
     messages_version: str
     text: str
+
+
+class ListAction(BaseModel):
+    """One change to one item from a list widget: the fingerprint of the file the widget read,
+    the side it sits on, and the item's address; which other fields matter depends on the
+    action."""
+
+    fingerprint: str
+    side: Literal["left", "right"] = "right"
+    key: str
+    pos: int = 0
+    sub: int | None = None
+    text: str | None = None
+    done: bool = True
+    to: int = 0
+
+
+LIST_ACTIONS = frozenset({"add", "tick", "edit", "delete", "move", "indent", "outdent"})
+
+
+def list_change(action: str, body: ListAction, moved: list[str]) -> lists.Change:
+    """The change an item action makes. An indent or outdent puts the item's new address in
+    moved, so the page can reopen its field there."""
+
+    def indent(tasks: lists.Tasks) -> str:
+        parent = lists.under(tasks, body.key, body.pos)
+        after = lists.indent(tasks, body.key, body.pos, body.text)
+        moved.append(f"{parent}:{len(lists.find(tasks, body.key).items[parent].subs)}")
+        return after
+
+    def outdent(tasks: lists.Tasks) -> str:
+        if body.sub is None:
+            raise pagefile.EditError("this item is already at the top level")
+        after = lists.outdent(tasks, body.key, body.pos, body.sub, body.text)
+        moved.append(f"{body.pos + 1}")
+        return after
+
+    changes: dict[str, lists.Change] = {
+        "add": lambda t: lists.add(t, body.key, body.text or ""),
+        "tick": lambda t: lists.tick(t, body.key, body.pos, body.sub, body.done),
+        "edit": lambda t: lists.edit(t, body.key, body.pos, body.sub, body.text or ""),
+        "delete": lambda t: lists.delete(t, body.key, body.pos, body.sub),
+        "move": lambda t: lists.move(t, body.key, body.pos, body.sub, body.to),
+        "indent": indent,
+        "outdent": outdent,
+    }
+    return changes[action]
 
 
 # Each operation is built from the edit and the keys already taken by any item.
@@ -265,11 +313,24 @@ def make_router(
             response.headers["X-Jikido-Refused"] = "1"
         return response
 
-    def side_context(built: items.Catalog, side: str) -> dict[str, Any]:
+    def side_context(
+        built: items.Catalog,
+        side: str,
+        request: Request,
+        refused: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
+        """One side column's widgets. Signed in, the list widgets offer their actions and carry
+        the fingerprint of the file as read here; refused names a widget's notice."""
         current, _ = store.load()
-        parsed, _ = tasks.load()
+        parsed, _, sent = tasks.snapshot()
         found = {task_list.key: task_list for task_list in parsed.lists} if parsed else {}
-        return status(built) | {"widgets": current.widgets.sides(list(found))[side], "lists": found}
+        return status(built) | {
+            "widgets": current.widgets.sides(list(found))[side],
+            "lists": found,
+            "fingerprint": sent,
+            "can_edit_lists": session.signed_in(settings, request),
+            "refused": refused or {},
+        }
 
     def need_session(request: Request) -> None:
         if not session.signed_in(settings, request):
@@ -296,7 +357,7 @@ def make_router(
                 return RedirectResponse(target, status_code=302)
         context = header_context(current.header) | grid_context(built, notices)
         context |= {
-            "sides": {side: side_context(built, side) for side in ("left", "right")},
+            "sides": {side: side_context(built, side, request) for side in ("left", "right")},
             "query": q or "",
             "search": current.links.search or "",
             "infra_pages": docs.pages(settings.data_dir / "docs"),
@@ -373,6 +434,45 @@ def make_router(
             return lists_page(request, text, sent, [f"tasks.md: cannot save: {exc.strerror}"], 500)
         return RedirectResponse("/lists?saved=1", status_code=303)
 
+    def list_action(
+        request: Request, change: lists.Change, body: ListAction, moved: list[str]
+    ) -> Response:
+        """Apply one item action and answer with the widget's side column, read afresh."""
+        refused, status_code = "", 200
+        try:
+            tasks.change(body.fingerprint, change)
+        except pagefile.StaleError:
+            refused, status_code = lists.STALE_ITEM, 409
+        except pagefile.EditError as exc:
+            refused, status_code = str(exc), 400
+        built, _ = catalog()
+        context = side_context(built, body.side, request, {body.key: refused} if refused else None)
+        response = templates.TemplateResponse(
+            request, "_side.html", context, status_code=status_code
+        )
+        if refused:
+            response.headers["X-Jikido-Refused"] = "1"
+        elif moved:
+            response.headers["X-Jikido-Item"] = moved[0]
+        return response
+
+    @router.post("/lists/item/{action}", response_class=HTMLResponse)
+    async def list_item(action: str, request: Request) -> Response:
+        """One change to one item from a list widget, behind the session and the fingerprint.
+        The session is checked before the body is read, so any request signed out gets 401."""
+        if settings.edit_password is None:
+            raise HTTPException(403, "editing is off: JIKIDO_EDIT_PASSWORD is not set")
+        need_session(request)
+        if action not in LIST_ACTIONS:
+            raise HTTPException(404)
+        try:
+            body = ListAction.model_validate_json(await request.body())
+        except ValidationError as exc:
+            raise HTTPException(422, "not a list action") from exc
+        moved: list[str] = []
+        change = list_change(action, body, moved)
+        return await asyncio.to_thread(list_action, request, change, body, moved)
+
     @router.get("/tasks.md")
     def tasks_md() -> Response:
         """tasks.md as it is, to read or download."""
@@ -408,7 +508,7 @@ def make_router(
     @router.get("/partials/side/{side}", response_class=HTMLResponse)
     def side(request: Request, side: Literal["left", "right"]) -> Response:
         built, _ = catalog()
-        return templates.TemplateResponse(request, "_side.html", side_context(built, side))
+        return templates.TemplateResponse(request, "_side.html", side_context(built, side, request))
 
     @router.post("/session", status_code=204)
     async def sign_in(body: SignIn, request: Request) -> Response:

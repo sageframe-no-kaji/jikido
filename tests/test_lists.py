@@ -278,3 +278,325 @@ def test_resetter_reads_the_page_clock(store: ListsFile) -> None:
 def test_the_starter_is_one_empty_list() -> None:
     tasks = parse(lists.STARTER)
     assert [(t.title, t.items) for t in tasks.lists] == [("Today", [])]
+
+
+# Sub-items: one level of checklist under an item.
+
+SUBS = """\
+## Today
+- [ ] parent
+  a note of the parent
+  - [ ] first
+    a note of first
+      - [ ] a third level is a note
+  - [x] second
+  a later note of the parent
+\t- [ ] tabbed #daily
+- [ ] plain
+  not a checklist
+- [x] done parent
+  - [ ] its sub
+"""
+
+
+def test_sub_items() -> None:
+    tasks = parse(SUBS)
+    parent, plain, done = tasks.lists[0].items
+    assert [(s.text, s.ticked, s.daily, s.indent) for s in parent.subs] == [
+        ("first", False, False, 2),
+        ("second", True, False, 2),
+        ("tabbed", False, True, 4),
+    ]
+    first, second, tabbed = parent.subs
+    assert [tasks.lines[n] for n in first.extra] == [
+        "    a note of first\n",
+        "      - [ ] a third level is a note\n",
+    ]
+    assert second.extra == []  # a parent note at the sub-item's depth ends the sub-item
+    assert parent.extra == list(range(2, 9)) and parent.end == 9
+    assert [s.text for s in parent.open_subs] == ["first", "tabbed"]
+    assert tabbed.raw == "tabbed #daily"
+    assert plain.subs == [] and plain.extra == [10]
+    assert [s.text for s in done.subs] == ["its sub"]
+    assert tasks.lists[0].line == 0
+
+
+def test_a_blank_line_ends_the_sub_items() -> None:
+    tasks = parse("## L\n- [ ] a\n  - [ ] b\n\n  - [ ] not b's\n")
+    assert [s.text for s in tasks.lists[0].items[0].subs] == ["b"]
+
+
+def test_reset_with_sub_items() -> None:
+    text = """\
+## L
+- [x] gone with all of it
+  - [ ] unticked sub goes too
+  note
+- [x] daily parent #daily
+  - [x] stays ticked
+  - [ ] stays
+- [ ] open parent
+  - [x] ticked sub
+    its note
+  - [x] daily sub #daily
+  parent note stays
+  - [ ] open sub
+"""
+    assert (
+        reset(parse(text))
+        == """\
+## L
+- [ ] daily parent #daily
+  - [x] stays ticked
+  - [ ] stays
+- [ ] open parent
+  - [ ] daily sub #daily
+  parent note stays
+  - [ ] open sub
+"""
+    )
+
+
+def test_mark() -> None:
+    assert lists.mark("  - [X] a\n", False) == "  - [ ] a\n"
+    assert lists.mark("- [X] a", True) == "- [X] a"  # already ticked: left as written
+    assert lists.mark("- [ ] a\r\n", True) == "- [x] a\r\n"
+    assert lists.mark("not an item\n", True) == "not an item\n"
+
+
+# The page's changes. Each touches only its own lines.
+
+LIST = """\
+---
+front: matter
+---
+## Today
+- [ ] one
+  note of one
+- [x] two
+- [ ] three
+  - [ ] three-a
+  - [x] three-b
+    note of three-b
+  - [ ] three-c
+Prose in the list stays put.
+- [ ] four
+
+## Later
+- [ ] later
+"""
+
+
+def test_add_goes_after_the_last_item_and_its_lines() -> None:
+    after = lists.add(parse(LIST), "today", "  five #daily  ")
+    assert after == LIST.replace("- [ ] four\n", "- [ ] four\n- [ ] five #daily\n")
+    later = lists.add(parse(LIST), "later", "x")
+    assert later == LIST + "- [ ] x\n"
+
+
+def test_add_to_an_empty_list_goes_under_its_heading() -> None:
+    assert lists.add(parse("## A\nprose\n## B\n"), "a", "x") == "## A\n- [ ] x\nprose\n## B\n"
+
+
+def test_add_keeps_crlf_and_a_missing_final_newline() -> None:
+    assert lists.add(parse("## A\r\n- [ ] a\r\n"), "a", "b") == "## A\r\n- [ ] a\r\n- [ ] b\r\n"
+    assert lists.add(parse("## A\n- [ ] a"), "a", "b") == "## A\n- [ ] a\n- [ ] b"
+    assert lists.add(parse("## A"), "a", "b") == "## A\n- [ ] b"
+
+
+@pytest.mark.parametrize(
+    ("text", "error"),
+    [("   ", "needs some text"), ("a\nb", "one line"), ("a\rb", "one line")],
+)
+def test_an_item_is_one_line_of_text(text: str, error: str) -> None:
+    with pytest.raises(pagefile.EditError, match=error):
+        lists.add(parse(LIST), "today", text)
+    with pytest.raises(pagefile.EditError, match=error):
+        lists.edit(parse(LIST), "today", 0, None, text)
+
+
+def test_tick_and_untick() -> None:
+    tasks = parse(LIST)
+    assert lists.tick(tasks, "today", 0, None, True) == LIST.replace("- [ ] one", "- [x] one")
+    assert lists.tick(tasks, "today", 1, None, False) == LIST.replace("- [x] two", "- [ ] two")
+    assert lists.tick(tasks, "today", 2, 1, False) == LIST.replace("[x] three-b", "[ ] three-b")
+    assert lists.tick(tasks, "today", 2, 0, True) == LIST.replace("[ ] three-a", "[x] three-a")
+    assert lists.tick(tasks, "today", 1, None, True) == LIST  # already ticked
+
+
+def test_edit_keeps_the_box_the_indentation_and_the_ending() -> None:
+    tasks = parse(LIST)
+    assert lists.edit(tasks, "today", 1, None, "deux #daily") == LIST.replace(
+        "- [x] two\n", "- [x] deux #daily\n"
+    )
+    assert lists.edit(tasks, "today", 2, 2, " c ") == LIST.replace("- [ ] three-c", "- [ ] c")
+    assert lists.edit(parse("## A\r\n- [X] a\r\n"), "a", 0, None, "b") == "## A\r\n- [X] b\r\n"
+    assert lists.edit(parse("## A\n\t- x\n- [ ] a"), "a", 0, None, "b") == "## A\n\t- x\n- [ ] b"
+
+
+def test_delete_takes_the_item_and_its_lines() -> None:
+    tasks = parse(LIST)
+    assert lists.delete(tasks, "today", 0, None) == LIST.replace("- [ ] one\n  note of one\n", "")
+    three = "- [ ] three\n  - [ ] three-a\n  - [x] three-b\n    note of three-b\n  - [ ] three-c\n"
+    assert lists.delete(tasks, "today", 2, None) == LIST.replace(three, "")
+    assert lists.delete(tasks, "today", 2, 1) == LIST.replace(
+        "  - [x] three-b\n    note of three-b\n", ""
+    )
+    assert lists.delete(parse("## A\n- [ ] a\n- [ ] b"), "a", 1, None) == "## A\n- [ ] a"
+
+
+def test_move_an_item_with_its_lines() -> None:
+    tasks = parse(LIST)
+    one = "- [ ] one\n  note of one\n"
+    down = lists.move(tasks, "today", 0, None, 1)
+    assert down == LIST.replace(one + "- [x] two\n", "- [x] two\n" + one)
+    # Moved last, it goes after four; the prose between items stays where it was.
+    last = lists.move(tasks, "today", 0, None, 3)
+    assert last == LIST.replace(one, "").replace("- [ ] four\n", "- [ ] four\n" + one)
+    up = lists.move(tasks, "today", 3, None, 0)
+    assert up == LIST.replace("- [ ] four\n", "").replace(one, "- [ ] four\n" + one)
+    assert lists.move(tasks, "today", 2, None, 2) == LIST
+
+
+def test_move_a_sub_item_among_its_siblings() -> None:
+    tasks = parse(LIST)
+    b = "  - [x] three-b\n    note of three-b\n"
+    assert lists.move(tasks, "today", 2, 1, 0) == LIST.replace(
+        "  - [ ] three-a\n" + b, b + "  - [ ] three-a\n"
+    )
+    assert lists.move(tasks, "today", 2, 0, 2) == LIST.replace(
+        "  - [ ] three-a\n" + b + "  - [ ] three-c\n", b + "  - [ ] three-c\n  - [ ] three-a\n"
+    )
+
+
+def test_move_keeps_a_missing_final_newline() -> None:
+    assert lists.move(parse("## A\n- [ ] a\n- [ ] b"), "a", 1, None, 0) == "## A\n- [ ] b\n- [ ] a"
+
+
+def test_indent_under_the_item_above() -> None:
+    tasks = parse(LIST)
+    assert lists.under(tasks, "today", 3) == 2
+    # four goes under three, after three's last sub-item, with three's indentation.
+    assert lists.indent(tasks, "today", 3) == LIST.replace(
+        "  - [ ] three-c\nProse in the list stays put.\n- [ ] four\n",
+        "  - [ ] three-c\n  - [ ] four\nProse in the list stays put.\n",
+    )
+    # three's nearest unticked item above is one: two, ticked and hidden, stays where it was.
+    after = lists.indent(
+        parse(
+            LIST.replace("- [ ] three\n", "- [ ] three\n  its note\n").replace(
+                "  - [ ] three-a\n  - [x] three-b\n    note of three-b\n  - [ ] three-c\n", ""
+            )
+        ),
+        "today",
+        2,
+        "trois",
+    )
+    assert after == LIST.replace(
+        "- [ ] one\n  note of one\n- [x] two\n- [ ] three\n"
+        "  - [ ] three-a\n  - [x] three-b\n    note of three-b\n  - [ ] three-c\n",
+        "- [ ] one\n  note of one\n  - [ ] trois\n    its note\n- [x] two\n",
+    )
+
+
+def test_indent_takes_its_siblings_indentation() -> None:
+    text = "## A\n- [ ] a\n\t- [ ] b\n- [ ] c\n  c's note\n"
+    assert (
+        lists.indent(parse(text), "a", 1) == "## A\n- [ ] a\n\t- [ ] b\n\t- [ ] c\n\t  c's note\n"
+    )
+    assert parse(lists.indent(parse(text), "a", 1)).lists[0].items[0].subs[1].extra == [4]
+
+
+@pytest.mark.parametrize(
+    ("text", "error"),
+    [
+        ("## A\n- [ ] a\n- [ ] b\n  - [ ] c\n", "stays at the top level"),
+        ("## A\n- [x] a\n- [ ] b\n", "no item above"),
+    ],
+)
+def test_indent_refusals(text: str, error: str) -> None:
+    with pytest.raises(pagefile.EditError, match=error):
+        lists.indent(parse(text), "a", 1)
+
+
+def test_outdent_after_the_old_item() -> None:
+    tasks = parse(LIST)
+    b = "  - [x] three-b\n    note of three-b\n"
+    assert lists.outdent(tasks, "today", 2, 1) == LIST.replace(b, "").replace(
+        "  - [ ] three-c\n", "  - [ ] three-c\n- [x] three-b\n  note of three-b\n"
+    )
+    assert lists.outdent(tasks, "today", 2, 2, "c") == LIST.replace(
+        "  - [ ] three-c\n", "- [ ] c\n"
+    )
+    tabbed = "## A\n- [ ] a\n\t- [ ] b\n\t\tdeep\n"
+    assert lists.outdent(parse(tabbed), "a", 0, 0) == "## A\n- [ ] a\n- [ ] b\n    deep\n"
+
+
+def test_indent_then_outdent_round_trips() -> None:
+    text = "## A\n- [ ] a\n- [ ] b\n  b's note\n"
+    indented = lists.indent(parse(text), "a", 1)
+    assert indented == "## A\n- [ ] a\n  - [ ] b\n    b's note\n"
+    assert lists.outdent(parse(indented), "a", 0, 0) == text
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda t: lists.tick(t, "nowhere", 0, None, True),
+        lambda t: lists.tick(t, "today", 9, None, True),
+        lambda t: lists.tick(t, "today", -1, None, True),
+        lambda t: lists.delete(t, "today", 0, 0),
+        lambda t: lists.move(t, "today", 0, None, 7),
+    ],
+)
+def test_a_bad_address_is_refused(change: lists.Change) -> None:
+    with pytest.raises(pagefile.EditError):
+        change(parse(LIST))
+
+
+def test_change_writes_one_change(store: ListsFile) -> None:
+    store.path.write_text(LIST)
+    parsed, notices, sent = store.snapshot()
+    assert parsed is not None and notices == [] and sent == lists.fingerprint(LIST.encode())
+    store.change(sent, lambda t: lists.tick(t, "today", 0, None, True))
+    assert store.path.read_text() == LIST.replace("- [ ] one", "- [x] one")
+
+
+def test_change_refuses_an_unseen_change(store: ListsFile) -> None:
+    store.path.write_text(LIST)
+    seen = lists.fingerprint(store.path.read_bytes())
+    store.path.write_text(LIST + "- [ ] by hand\n")
+    with pytest.raises(pagefile.StaleError):
+        store.change(seen, lambda t: lists.add(t, "later", "x"))
+    assert store.path.read_text() == LIST + "- [ ] by hand\n"
+
+
+def test_an_unchanged_result_is_not_rewritten(store: ListsFile) -> None:
+    store.path.write_text(LIST)
+    inode = store.path.stat().st_ino
+    store.change(lists.fingerprint(LIST.encode()), lambda t: lists.tick(t, "today", 1, None, True))
+    assert store.path.stat().st_ino == inode
+
+
+def test_change_refusals(store: ListsFile) -> None:
+    with pytest.raises(pagefile.EditError, match="there is no tasks"):
+        store.change(lists.fingerprint(b""), lambda t: lists.add(t, "today", "x"))
+    store.path.write_bytes(b"## Caf\xe9\n")
+    with pytest.raises(pagefile.EditError, match="not UTF-8"):
+        store.change(lists.fingerprint(b"## Caf\xe9\n"), lambda t: t.render())
+    store.path.write_text("## T\n")
+    with pytest.raises(pagefile.EditError, match="at most"):
+        store.change(lists.fingerprint(b"## T\n"), lambda t: "x" * (lists.MAX_BYTES + 1))
+    store.path.unlink()
+    store.path.mkdir()
+    with pytest.raises(pagefile.EditError, match="cannot read"):
+        store.change("", lambda t: t.render())
+
+
+def test_snapshot_fingerprints(store: ListsFile) -> None:
+    assert store.snapshot() == (None, [], lists.fingerprint(b""))
+    store.path.write_bytes(b"\xff")
+    assert store.snapshot() == (None, [lists.NOT_UTF8], lists.fingerprint(b"\xff"))
+    store.path.unlink()
+    store.path.mkdir()
+    assert store.snapshot()[2] == ""

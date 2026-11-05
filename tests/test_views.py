@@ -325,6 +325,11 @@ def lists_client(settings: Settings, signed_in: bool = True) -> TestClient:
     return client
 
 
+def shown(html: str) -> list[str]:
+    """The item texts a widget shows, in order."""
+    return re.findall(r'<span class="text">(.*?)</span>', html)
+
+
 def box(html: str) -> tuple[str, str]:
     """The text box's text and the fingerprint the page sends with it."""
     text = html.split('aria-label="tasks.md"', 1)[1].split(">", 1)[1].split("</textarea>")[0]
@@ -340,10 +345,11 @@ def test_list_widgets_go_on_the_right(client: TestClient, dataset: Path) -> None
     titles = re.findall(r'aria-label="List: ([^"]+)"', right)
     assert titles == ["Today", "Sageframe next", "Later"]
     today = right.split('aria-label="List: Today"')[1].split("</section>")[0]
-    assert re.findall(r"<li>(.*?)</li>", today) == ["stretch", "read &lt;b&gt;this&lt;/b&gt;"]
+    assert shown(today) == ["stretch", "read &lt;b&gt;this&lt;/b&gt;"]
+    assert today.count("↻") == 1  # stretch is daily
     assert "plumber" not in right and "#daily" not in right and "a note" not in right
     done = right.split('aria-label="List: Sageframe next"')[1].split("</section>")[0]
-    assert "<h2>Sageframe next</h2>" in done and "<li>" not in done
+    assert "<h2>Sageframe next</h2>" in done and "<li" not in done
     assert 'aria-label="List: Later"' in client.get("/").text
 
 
@@ -359,9 +365,9 @@ def test_list_widgets_placed_by_page_yaml(client: TestClient, dataset: Path) -> 
 
 def test_a_hand_tick_leaves_the_widget(client: TestClient, dataset: Path) -> None:
     (dataset / "tasks.md").write_text(TASKS)
-    assert "<li>stretch</li>" in client.get("/partials/side/right").text
+    assert "stretch" in shown(client.get("/partials/side/right").text)
     (dataset / "tasks.md").write_text(TASKS.replace("- [ ] stretch", "- [x] stretch"))
-    assert "<li>stretch</li>" not in client.get("/partials/side/right").text
+    assert "stretch" not in shown(client.get("/partials/side/right").text)
 
 
 def test_an_unreadable_tasks_file_shows_a_notice(client: TestClient, dataset: Path) -> None:
@@ -385,7 +391,7 @@ def test_lists_page_with_no_file(settings: Settings, dataset: Path) -> None:
     assert response.status_code == 200 and str(response.url).endswith("/lists?saved=1")
     assert "Saved." in response.text
     assert (dataset / "tasks.md").read_bytes() == b"## Today\n- [ ] a\n"
-    assert "<li>a</li>" in client.get("/partials/side/right").text
+    assert shown(client.get("/partials/side/right").text) == ["a"]
 
 
 def test_tasks_md_is_served_as_it_is(client: TestClient, dataset: Path) -> None:
@@ -456,3 +462,143 @@ def test_lists_save_refusals(settings: Settings, dataset: Path) -> None:
     assert "tasks.md: cannot read:" in html
     response = client.post("/lists", data={"fingerprint": sent, "text": "## Today\n"})
     assert response.status_code == 500 and "tasks.md: cannot save:" in response.text
+
+
+# The lists on the page: item actions from a widget, behind the session and the fingerprint.
+
+ACTIONS = ["add", "tick", "edit", "delete", "move", "indent", "outdent"]
+
+
+def widget(html: str, title: str) -> str:
+    return html.split(f'aria-label="List: {title}"', 1)[1].split("</section>")[0]
+
+
+def fingerprint_in(html: str) -> str:
+    found = re.search(r'data-fingerprint="([0-9a-f]{64})"', html)
+    assert found is not None
+    return found.group(1)
+
+
+def item_action(client: TestClient, action: str, sent: str, **body: object) -> httpx.Response:
+    response: httpx.Response = client.post(
+        f"/lists/item/{action}", json={"fingerprint": sent, **body}
+    )
+    return response
+
+
+def test_signed_out_a_widget_reads_only(settings: Settings, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    client = lists_client(settings, signed_in=False)
+    right = client.get("/partials/side/right").text
+    assert "data-editable" not in right and "data-fingerprint" not in right
+    assert 'class="tick"' not in right and "list-add" not in right and "data-raw" not in right
+    assert "lists.js" in client.get("/").text
+    for action in ACTIONS:
+        response = client.post(f"/lists/item/{action}", content=b"not json")
+        assert response.status_code == 401, action
+    assert (dataset / "tasks.md").read_text() == TASKS
+
+
+def test_with_editing_off_every_item_route_answers_403(client: TestClient, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    for action in ACTIONS:
+        assert client.post(f"/lists/item/{action}", json={}).status_code == 403, action
+
+
+def test_signed_in_a_widget_offers_its_actions(settings: Settings, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    client = lists_client(settings)
+    today = widget(client.get("/").text, "Today")
+    assert 'data-key="today"' in today and "data-editable" in today
+    assert fingerprint_in(today) == lists.fingerprint(TASKS.encode())
+    assert today.count('class="tick"') == 2 and 'class="list-add"' in today
+    assert 'data-raw="stretch #daily"' in today
+
+
+def test_a_task_added_on_a_widget_is_in_tasks_md(settings: Settings, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    client = lists_client(settings)
+    sent = fingerprint_in(client.get("/partials/side/right").text)
+    response = item_action(client, "add", sent, key="later", text="buy bread #daily")
+    assert response.status_code == 200 and "X-Jikido-Refused" not in response.headers
+    assert (dataset / "tasks.md").read_text() == TASKS + "- [ ] buy bread #daily\n"
+    later = widget(response.text, "Later")
+    assert shown(later) == ["someday", "buy bread"] and "↻" in later
+    assert fingerprint_in(response.text) == lists.fingerprint((dataset / "tasks.md").read_bytes())
+
+
+def test_each_action_from_a_widget(settings: Settings, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text("## Today\n- [ ] a\n- [ ] b\n  - [ ] b1\n- [ ] c\n")
+    client = lists_client(settings)
+    path = dataset / "tasks.md"
+
+    def act(action: str, **body: object) -> httpx.Response:
+        response = item_action(client, action, lists.fingerprint(path.read_bytes()), **body)
+        assert response.status_code == 200, response.text
+        return response
+
+    act("tick", key="today", pos=1, sub=0)
+    assert path.read_text() == "## Today\n- [ ] a\n- [ ] b\n  - [x] b1\n- [ ] c\n"
+    act("tick", key="today", pos=1, sub=0, done=False)  # the undo
+    act("edit", key="today", pos=0, text="A")
+    act("move", key="today", pos=2, to=0)
+    assert path.read_text() == "## Today\n- [ ] c\n- [ ] A\n- [ ] b\n  - [ ] b1\n"
+    response = act("indent", key="today", pos=1, text="A!")
+    assert response.headers["X-Jikido-Item"] == "0:0"
+    assert path.read_text() == "## Today\n- [ ] c\n  - [ ] A!\n- [ ] b\n  - [ ] b1\n"
+    sub = widget(response.text, "Today").split('class="subs"')[1]
+    assert '<span class="text">A!</span>' in sub
+    response = act("outdent", key="today", pos=0, sub=0)
+    assert response.headers["X-Jikido-Item"] == "1"
+    act("delete", key="today", pos=2)
+    assert path.read_text() == "## Today\n- [ ] c\n- [ ] A!\n"
+
+
+def test_an_action_after_an_unseen_change_is_refused(settings: Settings, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    client = lists_client(settings)
+    sent = fingerprint_in(client.get("/partials/side/right").text)
+    by_hand = TASKS.replace("- [ ] read <b>this</b>", "- [ ] read by hand")
+    (dataset / "tasks.md").write_text(by_hand)
+    response = item_action(client, "tick", sent, key="today", pos=0)
+    assert response.status_code == 409 and response.headers["X-Jikido-Refused"] == "1"
+    assert (dataset / "tasks.md").read_text() == by_hand
+    today = widget(response.text, "Today")
+    assert lists.STALE_ITEM in today and "read by hand" in shown(today)
+    assert lists.STALE_ITEM not in widget(response.text, "Later")
+    assert fingerprint_in(today) == lists.fingerprint(by_hand.encode())
+
+
+def test_a_bad_action_is_refused_in_its_widget(settings: Settings, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    client = lists_client(settings)
+    sent = lists.fingerprint(TASKS.encode())
+    response = item_action(client, "outdent", sent, key="today", pos=0)
+    assert response.status_code == 400 and "already at the top level" in response.text
+    response = item_action(client, "edit", sent, key="today", pos=9, text="x")
+    assert response.status_code == 400 and "no such item" in response.text
+    assert item_action(client, "rename", sent, key="today").status_code == 404
+    assert client.post("/lists/item/tick", json={"key": "today"}).status_code == 422
+    assert (dataset / "tasks.md").read_text() == TASKS
+
+
+def test_an_action_answers_with_its_own_side(settings: Settings, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    page = dataset / "page.yaml"
+    page.write_text(page.read_text() + "widgets:\n  left: [list:later]\n")
+    client = lists_client(settings)
+    sent = lists.fingerprint(TASKS.encode())
+    response = item_action(client, "tick", sent, key="later", pos=0, side="left")
+    assert re.findall(r'aria-label="List: ([^"]+)"', response.text) == ["Later"]
+
+
+def test_a_sub_item_written_by_hand_shows_under_its_item(client: TestClient, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(
+        "## Today\n- [ ] paint\n  - [ ] buy brushes\n  - [x] tape\n  - [ ] sand #daily\n"
+        "- [x] done\n  - [ ] hidden with it\n"
+    )
+    today = widget(client.get("/partials/side/right").text, "Today")
+    top, subs = today.split('<ul class="subs">')
+    assert shown(top) == ["paint"]
+    assert shown(subs) == ["buy brushes", "sand"] and "↻" in subs
+    assert "hidden with it" not in today
