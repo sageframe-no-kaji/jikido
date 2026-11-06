@@ -268,6 +268,32 @@ def test_set_icon_and_back_to_the_default(path: Path) -> None:
         run(path, pagefile.set_icon("a", "../x.svg"))
 
 
+def test_set_logo_changes_only_that_line(path: Path) -> None:
+    text = run(path, pagefile.set_logo("rune.svg", ["rune.svg", "other.png"]))
+    assert parse(text).header.logo == "rune.svg"
+    assert text == PAGE.replace("# the greeting\n", "# the greeting\n  logo: rune.svg\n")
+    text = run(path, pagefile.set_logo("other.png", ["rune.svg", "other.png"]))
+    assert text == PAGE.replace("# the greeting\n", "# the greeting\n  logo: other.png\n")
+    assert run(path, pagefile.set_logo("", [])) == PAGE
+
+
+def test_set_logo_without_a_header(tmp_path: Path) -> None:
+    target = tmp_path / "page.yaml"
+    target.write_text("# mine\ncolumns: []\n")
+    text = run(target, pagefile.set_logo("rune.svg", ["rune.svg"]))
+    assert parse(text).header.logo == "rune.svg" and "# mine" in text
+    # Removing the only header field removes the header, never leaving an empty mapping.
+    assert run(target, pagefile.set_logo("", [])) == "# mine\ncolumns: []\n"
+    assert run(target, pagefile.set_logo("", [])) == "# mine\ncolumns: []\n"
+
+
+def test_set_logo_refuses_a_name_not_in_icons(path: Path) -> None:
+    for name in ("missing.svg", "github", "../rune.svg"):
+        with pytest.raises(pagefile.EditError, match="no icon called"):
+            pagefile.set_logo(name, ["rune.svg"])
+    assert path.read_text() == PAGE
+
+
 def test_dismiss_appends_once_on_one_line(path: Path) -> None:
     run(path, pagefile.dismiss("mail"))
     text = run(path, pagefile.dismiss("flame"))

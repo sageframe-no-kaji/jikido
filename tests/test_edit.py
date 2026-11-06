@@ -269,6 +269,86 @@ def test_upload_then_it_is_found_and_served(editable: Settings, editor: TestClie
     assert refused.headers["X-Jikido-Refused"] == "1" and "already in icons/" in refused.text
 
 
+# The logo from the settings (ho-02.7): the dataset's own icons, written to header: logo:.
+
+RUNE = b'<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+
+
+def with_icons(settings: Settings, *names: str) -> None:
+    folder = settings.data_dir / "icons"
+    folder.mkdir(exist_ok=True)
+    for name in names:
+        (folder / name).write_bytes(RUNE)
+
+
+def logo_of(settings: Settings, logo: str) -> dict[str, str]:
+    return {"version": version(settings), "logo": logo}
+
+
+def test_settings_shows_the_logo_row(editable: Settings, editor: TestClient) -> None:
+    html = editor.get("/partials/settings").text
+    assert "data-logo-row" in html and "data-change-logo" in html
+    assert 'class="dialog-note">none<' in html and 'data-set-logo=""' not in html
+    with_icons(editable, "rune.svg")
+    editor.post("/edit/logo", json=logo_of(editable, "rune.svg"))
+    html = editor.get("/partials/settings").text
+    assert 'class="logo-preview" src="/icons/rune.svg"' in html and 'data-set-logo=""' in html
+
+
+def test_the_logo_is_set_shown_and_removed(editable: Settings, editor: TestClient) -> None:
+    with_icons(editable, "rune.svg")
+    page = editable.data_dir / "page.yaml"
+    response = editor.post("/edit/logo", json=logo_of(editable, "rune.svg"))
+    assert "X-Jikido-Refused" not in response.headers
+    assert 'src="/icons/rune.svg"' in response.text and "data-logo-row" in response.text
+    assert page.read_text() == PAGE + "header:\n  logo: rune.svg\n"
+    assert '<img class="logo" src="/icons/rune.svg"' in editor.get("/partials/header").text
+    # A settings save leaves the logo as it is.
+    editor.post("/edit/header", json={"version": version(editable), "name": "Ada"})
+    assert "logo: rune.svg" in page.read_text()
+    cleared = editor.post("/edit/logo", json=logo_of(editable, ""))
+    assert "X-Jikido-Refused" not in cleared.headers and 'class="dialog-note">none<' in cleared.text
+    assert "logo" not in page.read_text() and "name: Ada" in page.read_text()
+    assert 'class="logo"' not in editor.get("/partials/header").text
+
+
+def test_the_logo_route_refuses(editable: Settings, editor: TestClient) -> None:
+    with_icons(editable, "rune.svg", ".hidden.svg", "notes.txt")
+    page = editable.data_dir / "page.yaml"
+    outsider = TestClient(create_app(editable))
+    assert outsider.post("/edit/logo", json=logo_of(editable, "rune.svg")).status_code == 401
+    stale = editor.post("/edit/logo", json={"version": "old", "logo": "rune.svg"})
+    assert stale.headers["X-Jikido-Refused"] == "1" and "changed since" in stale.text
+    for name in ("missing.svg", "github", ".hidden.svg", "notes.txt", "../page.yaml"):
+        refused = editor.post("/edit/logo", json=logo_of(editable, name))
+        assert refused.headers["X-Jikido-Refused"] == "1" and "no icon called" in refused.text
+    assert page.read_text() == PAGE
+
+
+def test_the_picker_for_the_logo_shows_only_own_icons(
+    editable: Settings, editor: TestClient
+) -> None:
+    html = editor.get("/partials/icons?logo=1&q=").text
+    assert "No icons of your own yet" in html
+    with_icons(editable, "github.svg")
+    html = editor.get("/partials/icons?logo=1&q=git").text
+    assert 'data-set-logo="github.svg"' in html and "mdi-github" not in html
+    assert "data-set-icon" not in html
+    assert "No icon of yours by that name" in editor.get("/partials/icons?logo=1&q=zzq").text
+    outsider = TestClient(create_app(editable))
+    assert outsider.get("/partials/icons?logo=1&q=").status_code == 401
+
+
+def test_an_upload_for_the_logo(editable: Settings, editor: TestClient) -> None:
+    response = editor.post("/edit/icon?logo=1&name=Rune.svg", content=RUNE)
+    assert response.headers["X-Jikido-Icon"] == "rune.svg"
+    assert 'data-set-logo="rune.svg"' in response.text
+    editor.post("/edit/logo", json=logo_of(editable, "rune.svg"))
+    assert "logo: rune.svg" in (editable.data_dir / "page.yaml").read_text()
+    refused = editor.post("/edit/icon?logo=1&name=x.txt", content=b"hi")
+    assert refused.headers["X-Jikido-Refused"] == "1" and "data-set-icon" not in refused.text
+
+
 def test_new_services_pane_count_place_and_dismiss(stocked: Settings, editor: TestClient) -> None:
     with (stocked.data_dir / "page.yaml").open("a") as page:
         page.write("links: {domain: example.net}\n")

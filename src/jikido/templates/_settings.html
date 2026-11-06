@@ -2,6 +2,7 @@
   <h3>Settings</h3>
   <button type="button" class="tool" data-close title="Close"><span class="mdi mdi-close" aria-hidden="true"></span></button>
 </div>
+{% include "_logo.html" %}
 <form class="dialog-form settings" data-form="settings">
   <label>Name <input name="name" value="{{ header.name or '' }}" placeholder="the greeting's name"></label>
   <label>Calendar <input name="calendar" value="{{ header.calendar or '' }}" placeholder="where the date links"></label>

@@ -308,6 +308,25 @@ def set_header(fields: Mapping[str, object]) -> Operation:
     return operation
 
 
+def set_logo(name: str, available: Collection[str]) -> Operation:
+    """Set the header's logo to one of the dataset's own icons; an empty name removes it.
+    A name not among them is refused before page.yaml is read."""
+    if name and name not in available:
+        raise EditError(f"no icon called {name} in icons/")
+
+    def operation(doc: CommentedMap) -> None:
+        if name:
+            mapping(doc, "header")["logo"] = name
+            return
+        header = doc.get("header")
+        if isinstance(header, CommentedMap):
+            header.pop("logo", None)
+            if not header:
+                del doc["header"]
+
+    return operation
+
+
 def set_icon(key: str, name: str) -> Operation:
     """Give an item an icon; an empty name removes the entry, so the default by name shows."""
 

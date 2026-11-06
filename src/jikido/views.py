@@ -70,6 +70,13 @@ class HeaderEdit(BaseModel):
     message_every: int | None = None
 
 
+class LogoEdit(BaseModel):
+    """The header's logo from the settings dialog: a file in icons/, or empty for none."""
+
+    version: str
+    logo: str = ""
+
+
 class MessagesEdit(BaseModel):
     messages_version: str
     text: str
@@ -623,16 +630,25 @@ def make_router(
         text = messages.text(settings.data_dir)
         context = {
             "header": current.header,
+            "logo": current.header.logo,
             "messages_text": text,
             "messages_version": pagefile.version(text),
         }
         return templates.TemplateResponse(request, "_settings.html", context)
 
     def icon_results(
-        request: Request, key: str, q: str, error: str = "", uploaded: str = ""
+        request: Request,
+        key: str,
+        q: str,
+        logo: bool,
+        error: str = "",
+        uploaded: str = "",
     ) -> Response:
-        found = icons.search(q, icons.own(icons_dir), icons.mdi_names())
-        context = {"key": key, "names": found, "error": error}
+        """The picker's results. For the logo they are the dataset's own icons only, and a
+        choice sets the logo instead of an item's icon."""
+        mdi = frozenset() if logo else icons.mdi_names()
+        found = icons.search(q, icons.own(icons_dir), mdi)
+        context = {"key": key, "names": found, "error": error, "logo": logo, "query": q}
         response = templates.TemplateResponse(request, "_icons.html", context)
         if error:
             response.headers["X-Jikido-Refused"] = "1"
@@ -641,19 +657,21 @@ def make_router(
         return response
 
     @router.get("/partials/icons", response_class=HTMLResponse)
-    def icon_search(request: Request, key: str, q: str = "") -> Response:
+    def icon_search(request: Request, key: str = "", q: str = "", logo: bool = False) -> Response:
         need_session(request)
-        return icon_results(request, key, q)
+        return icon_results(request, key, q, logo)
 
     @router.post("/edit/icon", response_class=HTMLResponse)
-    async def upload_icon(request: Request, key: str, name: str) -> Response:
+    async def upload_icon(
+        request: Request, name: str, key: str = "", logo: bool = False
+    ) -> Response:
         need_session(request)
         data = await request.body()
         try:
             stored = icons.save_upload(icons_dir, name, data)
         except icons.UploadError as exc:
-            return icon_results(request, key, "", error=str(exc))
-        return icon_results(request, key, PurePath(stored).stem, uploaded=stored)
+            return icon_results(request, key, "", logo, error=str(exc))
+        return icon_results(request, key, PurePath(stored).stem, logo, uploaded=stored)
 
     @router.post("/edit/page", response_class=HTMLResponse)
     async def upload_page(request: Request, file: str, name: str) -> Response:
@@ -681,6 +699,26 @@ def make_router(
         return write(
             request, lambda: pagefile.apply(page_path, body.version, pagefile.set_header(fields))
         )
+
+    @router.post("/edit/logo", response_class=HTMLResponse)
+    def edit_logo(body: LogoEdit, request: Request) -> Response:
+        """Set or clear the header's logo; the answer is the settings dialog's logo row, with
+        a refusal's notice in it, so the dialog stays open on what was typed elsewhere."""
+        need_session(request)
+        error = ""
+        try:
+            operation = pagefile.set_logo(body.logo, icons.own(icons_dir))
+            pagefile.apply(page_path, body.version, operation)
+        except pagefile.StaleError:
+            error = "the file changed since the page read it; reloaded"
+        except pagefile.EditError as exc:
+            error = str(exc)
+        current, _ = store.load()
+        context = {"logo": current.header.logo, "error": error}
+        response = templates.TemplateResponse(request, "_logo.html", context)
+        if error:
+            response.headers["X-Jikido-Refused"] = "1"
+        return response
 
     @router.post("/edit/messages", response_class=HTMLResponse)
     def edit_messages(body: MessagesEdit, request: Request) -> Response:

@@ -4,7 +4,9 @@ How the page looks. It lives in the data folder and is edited two ways: by hand,
 page in edit mode (the pencil at the top right, behind `JIKIDO_EDIT_PASSWORD`). Edit mode drags
 groups and items; adds, renames and removes groups; adds any service or bookmark to a group with
 the group's **+**, or makes a new link there; changes an item's title (and a link's URL) with its
-pencil, or deletes a link; and, under **settings**, changes the header and `messages.txt`. Each
+pencil, or deletes a link; and, under **settings**, changes the header, its logo and
+`messages.txt`. The logo is chosen from the icons in `icons/`, or uploaded there, and **none**
+removes it. Each
 page edit rewrites the file and keeps every comment written by hand. If the file changed by hand
 since the page read it, the edit is refused and the page reloads. Jikidō reads the file on every refresh, so a saved change shows
 within 30 seconds. A mistake does not
@@ -71,7 +73,7 @@ Every field the file takes. Anything else is refused.
 | Section | Field | Meaning |
 |---|---|---|
 | `header` | `name` | the greeting's name |
-| | `logo` | a file in `icons/` |
+| | `logo` | a file in `icons/`; set or removed under **settings** too |
 | | `calendar` | where the date links |
 | | `timezone` | an IANA zone name; default `UTC` |
 | | `latitude`, `longitude` | where the weather is; both, or no weather |

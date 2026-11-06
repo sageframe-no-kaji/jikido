@@ -300,6 +300,12 @@ body.editing .menu-tools { display: flex; flex-wrap: wrap; align-items: center; 
 .editor-dialog label.upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .dialog-error { margin: 0.4rem 0; color: #b42318; font-size: 0.85rem; }
 
+/* The logo row at the top of the settings */
+.logo-section { margin-bottom: 0.8rem; border-bottom: 1px solid var(--rule); }
+.logo-section .dialog-label { margin-top: 0; }
+.logo-preview { width: 2rem; height: 2rem; flex: none; object-fit: contain; }
+.logo-picker { margin-bottom: 0.5rem; }
+
 /* New services, in edit mode, above the grid */
 .new-pane { margin-bottom: 1.75rem; padding: 0.6rem 0.8rem; border: 1px dashed var(--accent); border-radius: 4px; }
 .new-pane h2 { margin: 0 0 0.35rem; font-size: 1.1rem; text-transform: uppercase; color: var(--accent); }

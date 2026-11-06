@@ -2,8 +2,12 @@
 {% if error %}<p class="dialog-error">{{ error }}</p>{% endif %}
 <div class="icon-results">
   {% for name in names %}
-  <button type="button" class="icon-choice" data-set-icon="{{ name }}" data-key="{{ key }}" title="{{ name }}">{{ named(name) }}</button>
+  {% if logo %}
+  <button type="button" class="icon-choice" data-set-logo="{{ name }}" title="{{ name }}">{{ named(name) }}</button>
   {% else %}
-  <p class="dialog-note">No icon by that name.</p>
+  <button type="button" class="icon-choice" data-set-icon="{{ name }}" data-key="{{ key }}" title="{{ name }}">{{ named(name) }}</button>
+  {% endif %}
+  {% else %}
+  <p class="dialog-note">{% if logo and not query %}No icons of your own yet; upload one.{% elif logo %}No icon of yours by that name.{% else %}No icon by that name.{% endif %}</p>
   {% endfor %}
 </div>

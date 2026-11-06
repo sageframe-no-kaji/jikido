@@ -1,0 +1,17 @@
+{#- The settings dialog's logo row: the header's logo from the dataset's own icons (ho-02.7). -#}
+<div class="logo-section" data-logo-row>
+  <p class="dialog-label">Logo</p>
+  {% if error %}<p class="dialog-error">{{ error }}</p>{% endif %}
+  <div class="icon-current">
+    {% if logo %}<img class="logo-preview" src="/icons/{{ logo }}" alt="">{% endif %}
+    <span class="dialog-note">{{ logo or "none" }}</span>
+    <button type="button" class="link" data-change-logo>change</button>
+    {% if logo %}<button type="button" class="link" data-set-logo="">none</button>{% endif %}
+  </div>
+  <div class="logo-picker" hidden>
+    <input class="icon-filter" type="search" placeholder="search your icons" aria-label="Search your icons" data-logo>
+    <div class="icon-found"></div>
+    <label class="upload"><span class="link">upload your own</span>
+      <input type="file" accept=".svg,.png,.jpg,.jpeg,.webp,.ico" data-upload-logo></label>
+  </div>
+</div>

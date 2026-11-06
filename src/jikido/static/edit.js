@@ -1,6 +1,6 @@
 // Edit mode: sign in once, then drag panes and items; add, rename or remove groups; add items
 // and links with a group's plus; edit an item and its icon; place or dismiss new services;
-// change the header and the messages; add and remove pages in the menu.
+// change the header, its logo and the messages; add and remove pages in the menu.
 // Every change is one small write; the server answers with the grid redrawn.
 
 function editMode() {
@@ -117,7 +117,8 @@ async function openDialog(url) {
   if (!response.ok) return;
   dialog.innerHTML = await response.text();
   if (!dialog.open) dialog.showModal();
-  const first = dialog.querySelector(".picker-filter, input:not([type=hidden]), textarea");
+  const fields = dialog.querySelectorAll(".picker-filter, input:not([type=hidden]), textarea");
+  const first = [...fields].find((field) => !field.closest("[hidden]"));
   if (first) first.focus();
 }
 
@@ -261,15 +262,42 @@ document.addEventListener("input", (event) => {
   if (event.target.matches(".icon-filter")) searchIcons(event.target);
 });
 
-// The icon picker: search as you type, a click sets the icon, a file uploads one.
+// The icon picker: search as you type, a click sets the icon, a file uploads one. In the
+// settings' logo row it searches the dataset's own icons only, and a click sets the logo.
 let iconTimer = null;
 function searchIcons(input) {
   clearTimeout(iconTimer);
   iconTimer = setTimeout(async () => {
-    const query = new URLSearchParams({ key: input.dataset.key, q: input.value });
+    const query = new URLSearchParams(
+      "logo" in input.dataset ? { logo: 1, q: input.value } : { key: input.dataset.key, q: input.value },
+    );
     const response = await fetch("/partials/icons?" + query);
-    if (response.ok) input.closest("dialog").querySelector(".icon-found").innerHTML = await response.text();
+    if (response.ok) input.parentElement.querySelector(".icon-found").innerHTML = await response.text();
   }, 150);
+}
+
+// The logo is written on its own, against the grid's version; the answer is the logo row.
+// The header redraws, and the grid with it, so the next write carries the new version.
+async function setLogo(logo) {
+  const grid = document.querySelector("#grid .grid");
+  const response = await fetch("/edit/logo", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ version: grid ? grid.dataset.version : "", logo }),
+  });
+  if (response.status === 401) return window.location.reload();
+  const row = document.querySelector("#editor-dialog [data-logo-row]");
+  if (row) row.outerHTML = await response.text();
+  window.htmx.ajax("GET", "/partials/header", "#header");
+  loadGrid(true);
+}
+
+function openLogoPicker(button) {
+  const picker = button.closest("[data-logo-row]").querySelector(".logo-picker");
+  picker.hidden = false;
+  const input = picker.querySelector(".icon-filter");
+  input.focus();
+  searchIcons(input);
 }
 
 async function setIcon(key, icon) {
@@ -279,6 +307,10 @@ async function setIcon(key, icon) {
 document.addEventListener("click", (event) => {
   const choice = event.target.closest("#editor-dialog [data-set-icon]");
   if (choice) setIcon(choice.dataset.key, choice.dataset.setIcon);
+  const logo = event.target.closest("#editor-dialog [data-set-logo]");
+  if (logo) setLogo(logo.dataset.setLogo);
+  const change = event.target.closest("#editor-dialog [data-change-logo]");
+  if (change) openLogoPicker(change);
   const dismiss = event.target.closest("[data-dismiss]");
   if (dismiss) send("dismiss", { key: dismiss.dataset.dismiss });
 });
@@ -299,6 +331,17 @@ document.addEventListener("change", async (event) => {
     const stored = response.headers.get("X-Jikido-Icon");
     if (stored) return setIcon(key, stored);
     upload.closest("dialog").querySelector(".icon-found").innerHTML = await response.text();
+  }
+  const logo = event.target.closest("input[data-upload-logo]");
+  if (logo && logo.files.length) {
+    const file = logo.files[0];
+    logo.value = "";
+    const query = new URLSearchParams({ logo: 1, name: file.name });
+    const response = await fetch("/edit/icon?" + query, { method: "POST", body: file });
+    if (response.status === 401) return window.location.reload();
+    const stored = response.headers.get("X-Jikido-Icon");
+    if (stored) return setLogo(stored);
+    logo.closest(".logo-picker").querySelector(".icon-found").innerHTML = await response.text();
   }
 });
 
