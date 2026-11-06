@@ -166,6 +166,14 @@ def greeting(hour: int) -> str:
     return "Good night"
 
 
+def whole(value: str | None) -> int:
+    """A query value as a whole number: ASCII digits, at most 100 of them, else 0. The cap keeps
+    Python's limit on long integer strings out of reach; anything under it only wraps round."""
+    if value is None or not value.isascii() or not value.isdigit() or len(value) > 100:
+        return 0
+    return int(value)
+
+
 def make_router(
     settings: Settings,
     store: PageStore,
@@ -276,7 +284,11 @@ def make_router(
             "report_widgets": report_widgets,
         }
 
-    def header_context(header: Header) -> dict[str, Any]:
+    def header_context(
+        header: Header, skip: str | None = None, slot: str | None = None
+    ) -> dict[str, Any]:
+        """The header's fields. `skip` and `slot` are what this browser sends after stepping
+        on the message (ho-02.6); a `skip` that is not a whole number counts as 0."""
         now = clock().astimezone(header.zone)
         reading = weather.current
         if reading is not None and reading.where != (header.latitude, header.longitude):
@@ -287,8 +299,8 @@ def make_router(
             "date": f"{now:%A}, {now.day} {now:%B} {now:%Y}",
             "time": f"{now:%H:%M}",
             "weather": reading,
-            "message": (
-                messages.current(settings.data_dir, now, header.message_every)
+            "shown": (
+                messages.current(settings.data_dir, now, header.message_every, whole(skip), slot)
                 if header.messages
                 else None
             ),
@@ -367,14 +379,16 @@ def make_router(
         return render_grid(request, True)
 
     @router.get("/", response_class=HTMLResponse)
-    def page(request: Request, q: str | None = None) -> Response:
+    def page(
+        request: Request, q: str | None = None, skip: str | None = None, slot: str | None = None
+    ) -> Response:
         built, notices = catalog()
         current, _ = store.load()
         if q:
             target = resolve(built.items.values(), q, current.links.search, devices())
             if target is not None:
                 return RedirectResponse(target, status_code=302)
-        context = header_context(current.header) | grid_context(built, notices)
+        context = header_context(current.header, skip, slot) | grid_context(built, notices)
         context |= {
             "sides": {side: side_context(built, side, request) for side in ("left", "right")},
             "query": q or "",
@@ -517,9 +531,10 @@ def make_router(
         return templates.TemplateResponse(request, "devices.html", {"devices": listed})
 
     @router.get("/partials/header", response_class=HTMLResponse)
-    def header(request: Request) -> HTMLResponse:
+    def header(request: Request, skip: str | None = None, slot: str | None = None) -> HTMLResponse:
         current, _ = store.load()
-        return templates.TemplateResponse(request, "_header.html", header_context(current.header))
+        context = header_context(current.header, skip, slot)
+        return templates.TemplateResponse(request, "_header.html", context)
 
     @router.get("/partials/grid", response_class=HTMLResponse)
     def grid(request: Request, edit: bool = False) -> Response:

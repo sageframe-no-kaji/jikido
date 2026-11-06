@@ -81,6 +81,14 @@ p { margin: 0; }
 .message { margin: 0.5rem 0 0; max-width: 42rem; font-style: italic; color: var(--accent); }
 .message p { white-space: pre-line; }
 .message footer { font-style: normal; font-size: 0.85em; margin-top: 0.3rem; }
+/* The next message, this browser only: shown on hover or focus; faint, always, on a touch screen. */
+.message .next {
+  margin-left: 0.4rem; padding: 0 0.3rem; font: inherit; font-style: normal; line-height: 1.2;
+  color: var(--accent); background: none; border: 0; border-radius: 3px; cursor: pointer; opacity: 0;
+}
+.message:hover .next, .message .next:focus-visible { opacity: 0.6; }
+.message .next:hover, .message .next:focus-visible { opacity: 1; color: var(--ink); background: var(--rule); }
+@media (hover: none) { .message .next { opacity: 0.4; } }
 
 /* The grid */
 .grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 1.75rem 1.25rem; }

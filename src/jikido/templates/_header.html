@@ -15,9 +15,11 @@
   </div>
   {% endif %}
 </div>
-{% if message %}
-<blockquote class="message">
-  <p>{{ message.text }}</p>
-  {% if message.attribution %}<footer>{{ message.attribution }}</footer>{% endif %}
+{% if shown %}
+{#- The arrow steps this browser on to the next message (header.js); it ends the last line. -#}
+{% set next %}{% if shown.count > 1 %}<button type="button" class="next" aria-label="Next message">→</button>{% endif %}{% endset %}
+<blockquote class="message" data-slot="{{ shown.slot }}">
+  <p>{{ shown.message.text }}{% if not shown.message.attribution %}{{ next }}{% endif %}</p>
+  {% if shown.message.attribution %}<footer>{{ shown.message.attribution }}{{ next }}</footer>{% endif %}
 </blockquote>
 {% endif %}

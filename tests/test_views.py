@@ -15,7 +15,8 @@ from fastapi import FastAPI
 from fastapi.templating import Jinja2Templates
 from fastapi.testclient import TestClient
 
-from jikido import lists, views
+from jikido import app as jikido_app
+from jikido import lists, messages, views
 from jikido.app import PACKAGE_DIR, create_app
 from jikido.config import Settings
 from jikido.page import PageStore
@@ -212,6 +213,67 @@ def test_clock_uses_the_page_time_zone(settings: Settings, dataset: Path) -> Non
     header = TestClient(app).get("/partials/header").text
     assert "Good afternoon, Ada" in header  # 12:30 in London, summer time
     assert "Wednesday, 1 July 2026" in header and "12:30" in header
+
+
+NOON = datetime(2026, 7, 1, 11, 30, tzinfo=UTC)  # 12:30 in London
+
+
+def fixed_clock(settings: Settings, dataset: Path) -> TestClient:
+    store = PageStore(dataset / "page.yaml")
+    templates = Jinja2Templates(directory=PACKAGE_DIR / "templates")
+    templates.env.globals["asset"] = jikido_app.asset
+    app = FastAPI()
+    app.include_router(
+        views.make_router(
+            settings,
+            store,
+            Weather(lambda: store.load()[0].header, httpx.AsyncClient()),
+            templates,
+            clock=lambda: NOON,
+        )
+    )
+    return TestClient(app)
+
+
+def message_shown(html: str) -> str:
+    found = re.search(r'<blockquote class="message" data-slot="(\d+)">\s*<p>([^<]*)', html)
+    assert found is not None
+    return found.group(2)
+
+
+def test_the_arrow_steps_on_in_this_browser_only(settings: Settings, dataset: Path) -> None:
+    (dataset / "messages.txt").write_text("a\n---\nb\n---\nc\n— Someone\n")
+    before = {p.name: p.read_bytes() for p in dataset.iterdir() if p.is_file()}
+    client = fixed_clock(settings, dataset)  # signed out
+    slot = str(messages.slot(NOON.astimezone(ZoneInfo("Europe/London")), 1440))
+    order = ["a", "b", "c"]
+    page = client.get("/").text
+    assert f'data-slot="{slot}"' in page and 'aria-label="Next message"' in page
+    start = order.index(message_shown(page))
+    for skip in range(1, 5):
+        stepped = message_shown(client.get(f"/partials/header?skip={skip}&slot={slot}").text)
+        assert stepped == order[(start + skip) % 3]
+    assert message_shown(client.get(f"/?skip=1&slot={slot}").text) == order[(start + 1) % 3]
+    assert message_shown(client.get("/partials/header?skip=1").text) == order[(start + 1) % 3]
+    # Steps from an earlier slot, and anything but a whole number, count as 0.
+    for query in (f"skip=1&slot={int(slot) - 1}", "skip=-1", "skip=x", "skip=1.5", "skip=²"):
+        assert message_shown(client.get(f"/partials/header?{query}").text) == order[start], query
+    assert message_shown(client.get(f"/partials/header?skip={'9' * 101}").text) == order[start]
+    huge = 3 * 10**99 + 2
+    assert message_shown(client.get(f"/partials/header?skip={huge}").text) == order[(start + 2) % 3]
+    # The arrow ends the last line: after the attribution, when there is one.
+    with_attribution = client.get(f"/partials/header?skip={(2 - start) % 3}&slot={slot}").text
+    assert re.search(r"<footer>Someone<button[^>]*class=\"next\"", with_attribution)
+    assert {p.name: p.read_bytes() for p in dataset.iterdir() if p.is_file()} == before
+
+
+def test_no_arrow_for_one_message_or_none(client: TestClient, dataset: Path) -> None:
+    assert "Check the seedlings." in client.get("/").text
+    assert 'class="next"' not in client.get("/partials/header?skip=3").text
+    (dataset / "page.yaml").write_text(PAGE.replace("  name: Ada\n", "  messages: false\n"))
+    (dataset / "messages.txt").write_text("a\n---\nb\n")
+    header = client.get("/partials/header?skip=1").text
+    assert 'class="next"' not in header and "data-slot" not in header
 
 
 def test_the_light_and_act_now(client: TestClient, dataset: Path) -> None:

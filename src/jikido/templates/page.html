@@ -9,6 +9,7 @@
   <script src="{{ asset('htmx.min.js') }}"></script>
   <script src="{{ asset('Sortable.min.js') }}"></script>
   <script src="{{ asset('bar.js') }}"></script>
+  <script src="{{ asset('header.js') }}"></script>
   <script src="{{ asset('edit.js') }}"></script>
   <script src="{{ asset('lists.js') }}"></script>
   <script defer src="{{ asset('alpine.min.js') }}"></script>
@@ -76,7 +77,7 @@
       </ol>
     </form>
 
-    <header id="header" hx-get="/partials/header" hx-trigger="every 30s">
+    <header id="header" hx-get="/partials/header" hx-trigger="every 30s, jikido-next">
       {% include "_header.html" %}
     </header>
 

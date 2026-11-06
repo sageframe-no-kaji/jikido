@@ -99,6 +99,21 @@ Every field the file takes. Anything else is refused.
 Edit mode never writes `hosts:`, `widgets:` or `lists:`; edit them by hand. Every page edit keeps them as
 written.
 
+## The message
+
+With `messages` on, the header shows one entry from `messages.txt`. The entries take turns in
+file order, one per slot of `message_every` minutes counted on the page's clock, and every
+browser shows the same one.
+
+A faint → after the message shows the next entry, wrapping round at the end. It shows when the
+message is hovered or the arrow has focus, and always on a touch screen. It changes only what
+this browser shows, needs no password and writes nothing. The browser keeps its steps, with the
+slot they were taken in, in its local storage, and sends them as `/partials/header?skip=n&slot=s`
+with every refresh; `/` takes the same two. The server counts `skip` only in the slot it names,
+so when the slot changes every browser is back on the scheduled entry. A `skip` that is not a
+whole number counts as 0. Without local storage, as in a private window, the steps last until a
+reload. There is no arrow when there is only one entry.
+
 ## Items
 
 A group names its items by key: an inventory service's key ([inventory](inventory.md)), or a

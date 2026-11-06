@@ -55,17 +55,40 @@ def source(data_dir: Path) -> Path:
     return own if own.is_file() else DEFAULTS_DIR / "messages.txt"
 
 
-def current(data_dir: Path, now: datetime, every: int) -> Message | None:
-    """The entry for the `every`-minute slot that `now` falls in, counted from midnight of day
-    one in the clock's own zone, modulo the count, so the file's order cycles."""
+@dataclass(frozen=True)
+class Shown:
+    """The entry the header shows, the slot it is shown in, and how many entries there are."""
+
+    message: Message
+    slot: int
+    count: int
+
+
+def slot(now: datetime, every: int) -> int:
+    """The `every`-minute slot that `now` falls in, counted from midnight of day one in the
+    clock's own zone."""
+    return (now.toordinal() * 1440 + now.hour * 60 + now.minute) // every
+
+
+def current(
+    data_dir: Path, now: datetime, every: int, skip: int = 0, taken_in: str | None = None
+) -> Shown | None:
+    """The entry for the slot `now` falls in, modulo the count, so the file's order cycles.
+
+    A browser that has stepped on sends `skip`, the steps it took, and `taken_in`, the slot it
+    took them in. They count only in that slot: once the slot changes, every browser is back
+    on the scheduled entry. With no `taken_in`, `skip` counts as sent.
+    """
     try:
         messages = parse(source(data_dir).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError):
         return None
     if not messages:
         return None
-    minute = now.toordinal() * 1440 + now.hour * 60 + now.minute
-    return messages[(minute // every) % len(messages)]
+    number = slot(now, every)
+    if taken_in is not None and taken_in != str(number):
+        skip = 0
+    return Shown(messages[(number + skip) % len(messages)], number, len(messages))
 
 
 def text(data_dir: Path) -> str:

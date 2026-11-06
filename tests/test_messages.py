@@ -1,4 +1,5 @@
-"""The daily message: parsing, the dataset's copy over the default, the daily rotation."""
+"""The daily message: parsing, the dataset's copy over the default, the daily rotation, and a
+browser's steps on to the next one."""
 
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -6,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from jikido import messages, pagefile
-from jikido.messages import DEFAULTS_DIR, Message, current, parse, source
+from jikido.messages import DEFAULTS_DIR, Message, current, parse, slot, source
 
 TEXT = """\
 First line
@@ -46,8 +47,8 @@ def test_current_cycles_by_day(tmp_path: Path) -> None:
     (tmp_path / "messages.txt").write_text("a\n---\nb\n---\nc\n")
     day = datetime(2026, 10, 25, 0, 0)
     picks = [current(tmp_path, day + timedelta(days=n, hours=23), 1440) for n in range(4)]
-    assert picks[0] == picks[3]
-    assert len({m.text for m in picks if m}) == 3
+    assert picks[0] and picks[3] and picks[0].message == picks[3].message
+    assert len({p.message.text for p in picks if p}) == 3
     assert current(tmp_path, day, 1440) == picks[0]
 
 
@@ -55,7 +56,39 @@ def test_current_every_four_hours(tmp_path: Path) -> None:
     (tmp_path / "messages.txt").write_text("a\n---\nb\n---\nc\n")
     day = datetime(2026, 10, 25, 0, 0)
     at = [current(tmp_path, day + timedelta(minutes=m), 240) for m in (0, 239, 240, 479, 480)]
-    assert at[0] == at[1] != at[2] == at[3] != at[4]
+    shown = [a.message if a else None for a in at]
+    assert shown[0] == shown[1] != shown[2] == shown[3] != shown[4]
+
+
+def test_slot_counts_from_day_one() -> None:
+    day = datetime(2026, 10, 25, 0, 0)
+    assert slot(day, 1440) == day.toordinal()
+    assert slot(day + timedelta(minutes=239), 240) == slot(day, 240) == day.toordinal() * 6
+    assert slot(day + timedelta(minutes=240), 240) == day.toordinal() * 6 + 1
+
+
+def test_skip_steps_on_in_file_order_and_wraps(tmp_path: Path) -> None:
+    (tmp_path / "messages.txt").write_text("a\n---\nb\n---\nc\n")
+    now = datetime(2026, 10, 25, 9, 0)
+    scheduled = current(tmp_path, now, 1440)
+    assert scheduled is not None and scheduled.count == 3 and scheduled.slot == slot(now, 1440)
+    order = ["a", "b", "c"]
+    start = order.index(scheduled.message.text)
+    for skip in (1, 2, 3, 4, 3 * 10**50 + 1):
+        stepped = current(tmp_path, now, 1440, skip)
+        assert stepped is not None and stepped.slot == scheduled.slot
+        assert stepped.message.text == order[(start + skip) % 3]
+
+
+def test_skip_counts_only_in_the_slot_it_was_taken_in(tmp_path: Path) -> None:
+    (tmp_path / "messages.txt").write_text("a\n---\nb\n---\nc\n")
+    now = datetime(2026, 10, 25, 9, 0)
+    scheduled = current(tmp_path, now, 1440)
+    taken = str(slot(now, 1440))
+    assert current(tmp_path, now, 1440, 1, taken) == current(tmp_path, now, 1440, 1)
+    assert current(tmp_path, now, 1440, 1, taken) != scheduled
+    assert current(tmp_path, now, 1440, 1, str(int(taken) - 1)) == scheduled  # yesterday's steps
+    assert current(tmp_path, now, 1440, 1, "garbage") == scheduled
 
 
 def test_today_none_when_empty_or_unreadable(tmp_path: Path) -> None:
