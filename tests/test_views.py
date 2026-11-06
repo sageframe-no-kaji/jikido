@@ -491,7 +491,9 @@ def test_signed_out_a_widget_reads_only(settings: Settings, dataset: Path) -> No
     client = lists_client(settings, signed_in=False)
     right = client.get("/partials/side/right").text
     assert "data-editable" not in right and "data-fingerprint" not in right
-    assert 'class="tick"' not in right and "list-add" not in right and "data-raw" not in right
+    assert "list-add" not in right and "data-raw" not in right and 'role="checkbox"' not in right
+    # Each square asks for the password instead.
+    assert right.count("data-sign-in") == 3 and 'class="widget list sign-in"' in right
     assert "lists.js" in client.get("/").text
     for action in ACTIONS:
         response = client.post(f"/lists/item/{action}", content=b"not json")
@@ -501,6 +503,8 @@ def test_signed_out_a_widget_reads_only(settings: Settings, dataset: Path) -> No
 
 def test_with_editing_off_every_item_route_answers_403(client: TestClient, dataset: Path) -> None:
     (dataset / "tasks.md").write_text(TASKS)
+    right = client.get("/partials/side/right").text
+    assert 'class="tick"' not in right and "sign-in" not in right  # plain squares
     for action in ACTIONS:
         assert client.post(f"/lists/item/{action}", json={}).status_code == 403, action
 

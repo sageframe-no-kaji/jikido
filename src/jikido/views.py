@@ -330,6 +330,7 @@ def make_router(
             "lists": found,
             "fingerprint": sent,
             "can_edit_lists": session.signed_in(settings, request),
+            "lists_editable": settings.edit_password is not None,
             "refused": refused or {},
         }
 

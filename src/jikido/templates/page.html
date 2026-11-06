@@ -16,7 +16,8 @@
 <body>
   <nav class="corner">
     {% if editable %}
-    <div class="editor" x-data="editMode" data-signed-in="{{ 'true' if signed_in else 'false' }}">
+    <div class="editor" x-data="editMode" data-signed-in="{{ 'true' if signed_in else 'false' }}"
+         @jikido-sign-in.window="ask(false)">
       <template x-if="asking">
         <form class="signin" @submit.prevent="signIn()">
           <input type="password" x-ref="password" x-model="password" placeholder="password"

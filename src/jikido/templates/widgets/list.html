@@ -1,13 +1,16 @@
 {# One list: its unticked items in file order, each with its unticked sub-items. Signed in, a
    box ticks, the text opens an edit field, items drag, and a field at the foot adds. An item's
-   address is its position in the list and among its item's sub-items, ticked ones counted. #}
+   address is its position in the list and among its item's sub-items, ticked ones counted.
+   Signed out with editing on, a square is a button that asks for the password. #}
 {% macro row(item, can) -%}
   {%- if can %}<button type="button" class="tick" role="checkbox" aria-checked="false"
-    aria-label="Tick {{ item.text }}" title="Tick"></button>{% endif -%}
+    aria-label="Tick {{ item.text }}" title="Tick"></button>
+  {%- elif lists_editable %}<button type="button" class="tick" data-sign-in
+    aria-label="Sign in to tick {{ item.text }}" title="Sign in to tick"></button>{% endif -%}
   <span class="text">{{ item.text }}</span>
   {%- if item.daily %} <span class="daily" title="Daily" aria-label="daily">↻</span>{% endif %}
 {%- endmacro %}
-<section class="widget list" aria-label="List: {{ tasklist.title }}"{% if can_edit_lists %}
+<section class="widget list{% if lists_editable and not can_edit_lists %} sign-in{% endif %}" aria-label="List: {{ tasklist.title }}"{% if can_edit_lists %}
          data-key="{{ tasklist.key }}" data-fingerprint="{{ fingerprint }}" data-editable{% endif %}>
   <h2>{{ tasklist.title }}</h2>
   {% if refused.get(tasklist.key) %}<p class="notice">{{ refused[tasklist.key] }}</p>{% endif %}
@@ -29,7 +32,7 @@
   </ul>
   {% endif %}
   {% if can_edit_lists %}
-  <input type="text" class="list-add" placeholder="add" aria-label="Add to {{ tasklist.title }}"
-         autocomplete="off" enterkeyhint="done">
+  <div class="add-row"><input type="text" class="list-add" placeholder="add"
+         aria-label="Add to {{ tasklist.title }}" autocomplete="off" enterkeyhint="done"></div>
   {% endif %}
 </section>

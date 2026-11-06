@@ -8,6 +8,8 @@ function editMode() {
     editing: false,
     signedIn: false,
     asking: false,
+    // Signing in from a list's square makes the lists editable and leaves the grid as it is.
+    startAfter: true,
     password: "",
     error: "",
     init() {
@@ -15,6 +17,11 @@ function editMode() {
     },
     toggle() {
       if (this.signedIn) return this.start();
+      this.ask(true);
+    },
+    ask(startAfter) {
+      if (this.signedIn) return;
+      this.startAfter = startAfter;
       this.asking = true;
       this.$nextTick(() => this.$refs.password && this.$refs.password.focus());
     },
@@ -30,7 +37,7 @@ function editMode() {
         this.asking = false;
         this.error = "";
         sessionChanged();
-        this.start();
+        if (this.startAfter) this.start();
       } else {
         this.error = response.status === 503 ? "editing is off" : "wrong password";
       }

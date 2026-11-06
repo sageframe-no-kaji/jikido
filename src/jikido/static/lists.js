@@ -1,5 +1,6 @@
 // The list widgets, signed in: tick (with an undo for 8 s), edit in place, add, delete, drag,
-// and Tab or Shift-Tab in the edit field to make an item a sub-item or top-level again.
+// and Tab or Shift-Tab (or the field's ⇥ and ⇤) to make an item a sub-item or top-level again.
+// Signed out, a square opens the password field.
 // Every action is one write carrying the fingerprint of the file the widget was read with. The
 // server answers with the widget's side column redrawn, and the other side is fetched again.
 // An item is addressed by its list's key, its position among the list's items and, for a
@@ -190,8 +191,27 @@ async function untick(button) {
   if (widget) await act("tick", widget, { pos: undo.pos, sub: undo.sub, done: false });
 }
 
-// Edit in place: the text becomes a field holding the item's delete ×. Enter saves, Esc or a
-// click elsewhere cancels.
+function fieldButton(className, label, text) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = className;
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.textContent = text;
+  return button;
+}
+
+// Which way an item can change level: in under the item above, out to the top level, or not.
+function levelOf(li) {
+  if (li.dataset.sub !== undefined) return "out";
+  if ("hasSubs" in li.dataset) return null;
+  const siblings = [...li.parentElement.children];
+  const above = siblings.slice(0, siblings.indexOf(li)).some((el) => el.matches("li.top"));
+  return above ? "in" : null;
+}
+
+// Edit in place: the text becomes a field holding the item's level button and delete ×. Enter
+// saves, Esc or a click elsewhere cancels.
 function openEdit(li) {
   if (li.classList.contains("editing")) return;
   for (const open of document.querySelectorAll(".widget.list li.editing")) closeEdit(open);
@@ -204,13 +224,11 @@ function openEdit(li) {
   input.value = li.dataset.raw;
   input.setAttribute("aria-label", "Edit the item");
   input.setAttribute("enterkeyhint", "done");
-  const remove = document.createElement("button");
-  remove.type = "button";
-  remove.className = "list-delete";
-  remove.title = "Delete";
-  remove.setAttribute("aria-label", "Delete the item");
-  remove.textContent = "×";
-  field.append(input, remove);
+  field.append(input);
+  const level = levelOf(li);
+  if (level === "in") field.append(fieldButton("list-level in", "Make it a sub-item (Tab)", "⇥"));
+  if (level === "out") field.append(fieldButton("list-level out", "Back to the top level (Shift-Tab)", "⇤"));
+  field.append(fieldButton("list-delete", "Delete the item", "×"));
   li.querySelector(":scope > .text").after(field);
   input.focus();
   input.setSelectionRange(input.value.length, input.value.length);
@@ -235,9 +253,7 @@ async function changeLevel(input, outward) {
   const li = input.closest("li.item");
   const widget = widgetOf(li);
   const where = address(li);
-  if (outward ? where.sub === null : where.sub !== null || "hasSubs" in li.dataset) return;
-  const before = [...li.parentElement.children].slice(0, [...li.parentElement.children].indexOf(li));
-  if (!outward && !before.some((el) => el.matches("li.top"))) return;
+  if (levelOf(li) !== (outward ? "out" : "in")) return;
   const typed = input.value.trim();
   const text = typed && typed !== li.dataset.raw ? typed : null;
   const key = widget.dataset.key;
@@ -257,6 +273,10 @@ const addLevels = new Map();
 function setUnder(field, under) {
   field.classList.toggle("under", under);
   field.placeholder = under ? "add a sub-item" : "add";
+  const row = field.closest(".add-row");
+  const back = row.querySelector(".add-out");
+  if (under && !back) row.prepend(fieldButton("add-out", "Back to the top level (Shift-Tab)", "⇤"));
+  if (!under && back) back.remove();
   if (under) addLevels.set(widgetOf(field).dataset.key, true);
   else addLevels.delete(widgetOf(field).dataset.key);
 }
@@ -280,13 +300,35 @@ async function addItem(input) {
   field.focus();
 }
 
+// Signed out, a square asks for the password, as the pencil does, without opening edit mode.
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(".widget.list button[data-sign-in]")) return;
+  window.dispatchEvent(new CustomEvent("jikido-sign-in"));
+});
+
+// A press on a button in a list field must not count as leaving the field. Buttons take no
+// focus on a phone, so the field's blur cannot tell by itself.
+let pressing = false;
+document.addEventListener("pointerdown", (event) => {
+  pressing = Boolean(event.target.closest(".widget.list .edit-field button, .widget.list .add-out"));
+});
+
 document.addEventListener("click", (event) => {
   const target = event.target;
   if (!target.closest(".widget.list[data-editable]")) return;
   const box = target.closest("button.tick");
   const undo = target.closest("button.undo-button");
   const remove = target.closest("button.list-delete");
-  if (box) {
+  const level = target.closest("button.list-level");
+  const back = target.closest("button.add-out");
+  pressing = false;
+  if (level) {
+    changeLevel(level.closest(".edit-field").querySelector(".list-edit"), level.matches(".out"));
+  } else if (back) {
+    const field = back.closest(".add-row").querySelector(".list-add");
+    setUnder(field, false);
+    field.focus();
+  } else if (box) {
     tick(box.closest("li.item"));
   } else if (undo) {
     untick(undo);
@@ -297,9 +339,11 @@ document.addEventListener("click", (event) => {
   }
 });
 
-// The delete × sits in the field: pressing it must not blur the field and cancel the edit.
+// On a desktop, a press on a field's button keeps the focus in the field.
 document.addEventListener("mousedown", (event) => {
-  if (event.target.closest(".widget.list button.list-delete")) event.preventDefault();
+  if (event.target.closest(".widget.list .edit-field button, .widget.list .add-out")) {
+    event.preventDefault();
+  }
 });
 
 document.addEventListener("keydown", (event) => {
@@ -329,9 +373,11 @@ document.addEventListener("focusout", (event) => {
   const input = event.target;
   if (!input.matches(".widget.list .list-edit") || input.disabled) return;
   const li = input.closest("li.item");
-  // Wait a moment: a press on the × keeps focus, and Tab's write disables the field first.
+  // Wait a moment: a press on the field's buttons keeps it open, and Tab's write disables the
+  // field first.
   setTimeout(() => {
-    if (li.isConnected && document.activeElement !== input && !input.disabled) closeEdit(li);
+    if (pressing || !li.isConnected || input.disabled) return;
+    if (document.activeElement !== input) closeEdit(li);
   }, 0);
 });
 

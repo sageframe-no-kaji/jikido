@@ -50,24 +50,27 @@ same heading takes `-2`. See [`page.yaml`](page.md#widgets).
 ## Changing items on the page
 
 Signed in with the pencil, every list widget can change its items one at a time, with no edit
-mode. On a phone, a tap does what a click does. Signed out, the widgets only read, and the item routes answer 401 (403 when
-`JIKIDO_EDIT_PASSWORD` is not set).
+mode. On a phone, a tap does what a click does. Signed out, the widgets only read, and the item
+routes answer 401 (403 when `JIKIDO_EDIT_PASSWORD` is not set). A square, clicked or tapped while
+signed out, asks for the password as the pencil does; signing in there makes the lists editable
+and does not open edit mode.
 
 - **Tick.** The box before an item ticks it in `tasks.md` and the item leaves the widget. For
   8 seconds, "ticked · undo" stays in its place; undo unticks it.
 - **Edit.** Click an item's text to turn it into a field holding the item as written, `#daily`
   included. Enter saves what you typed, Esc or a click elsewhere cancels. The × in the field
-  deletes the item, with its notes and sub-items.
+  deletes the item, with its notes and sub-items. The field's ⇥ and ⇤ change its level, as Tab
+  and Shift-Tab do below, so a phone can do it too.
 - **Add.** The field at the foot of a widget adds an unticked item after the list's last item
   and its lines. Type `#daily` at the end to make it daily. Tab in the field moves it under the
   last item showing, and what you add there is a sub-item of that item. The field stays there
-  for the next one, until Shift-Tab brings it back to the top level.
+  for the next one, until Shift-Tab, or the ⇤ beside it, brings it back to the top level.
 - **Reorder.** Drag an item; on a touch screen, press and hold it first, so a swipe still
   scrolls the page. An item moves with its sub-items and notes; a sub-item moves among
   its item's sub-items. Nothing moves between lists or between levels by dragging.
-- **Change level.** In the edit field, Tab makes the item a sub-item of the nearest item showing
+- **Change level.** In the edit field, Tab or ⇥ makes the item a sub-item of the nearest item showing
   above it, at the end of that item's sub-items; ticked items in between stay where they are. An
-  item that has sub-items cannot itself become one. Shift-Tab makes a sub-item an item again,
+  item that has sub-items cannot itself become one. Shift-Tab or ⇤ makes a sub-item an item again,
   placed after its old item and that item's sub-items. A new sub-item takes the indentation of
   the sub-items already there, or two spaces. Its notes move in or out with it.
 
