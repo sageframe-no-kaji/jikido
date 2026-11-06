@@ -107,5 +107,7 @@ A host-health sender maps reboot and patch warnings to warn, component failures
 to fail, and a healthy current check to ok. The sender remains responsible for
 the problem and action. Backup software adapts its typed status judgments to
 `backup:` subjects; its portable HTML or full operator report is not the push
-document. Project NEXT text can use `project:` subjects, while its generated
-task-list presentation belongs to the later lists work.
+document. A project reporter sends one `ok` entry per project, such as `project:garden`,
+with what the project does next as its `action`. Named for a list under `lists: reporters:` in
+`page.yaml`, those actions show as read-only items in that list
+([generated items](lists.md#generated-items)).

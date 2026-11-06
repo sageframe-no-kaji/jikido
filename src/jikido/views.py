@@ -24,7 +24,7 @@ from jikido import checker, docs, icons, items, lists, messages, pagefile, sessi
 from jikido.config import Settings
 from jikido.match import resolve
 from jikido.page import IMAGE_SUFFIXES, Header, Page, PageStore
-from jikido.reports import ReportStore
+from jikido.reports import ReportStore, generated
 from jikido.watch import Line, Watch, Watched, host, service
 from jikido.weather import Weather
 
@@ -211,7 +211,14 @@ def make_router(
         )
         _, report_notices = report_store.load()
         _, device_notices = items.load_devices(settings.data_dir)
-        _, list_notices = tasks.load()
+        parsed, list_notices = tasks.load()
+        if parsed is not None:  # with no file, or one that cannot be read, lists are not in use
+            have = {task_list.key for task_list in parsed.lists}
+            list_notices = [
+                f"page.yaml: lists.reporters names {key}, which tasks.md does not have"
+                for key in page.lists.reporters
+                if key not in have
+            ]
         return built, (
             notices
             + problems
@@ -354,6 +361,7 @@ def make_router(
         found = {task_list.key: task_list for task_list in parsed.lists} if parsed else {}
         sides = current.widgets.sides(list(found))
         signed_in = session.signed_in(settings, request)
+        saved_reports, _ = report_store.load()
 
         def lists_on(where: str) -> list[str]:
             return [w for w in sides[where] if w.startswith("list:") and w[5:] in found]
@@ -366,6 +374,11 @@ def make_router(
             "list_tools": signed_in and side == tools_side,
             "last_list": (lists_on(tools_side) or [""])[-1],
             "lists": found,
+            "generated": {
+                key: generated(saved_reports, names)
+                for key, names in current.lists.reporters.items()
+                if key in found
+            },
             "fingerprint": sent,
             "can_edit_lists": signed_in,
             "lists_editable": settings.edit_password is not None,

@@ -43,6 +43,8 @@ widgets:                        # the columns beside the grid, top to bottom
 
 lists:                          # the lists in tasks.md (lists.md)
   reset: "04:00"                # when the daily reset runs, on the header's clock (the default)
+  reporters:                    # generated items: which reports add read-only items to a list
+    sageframe-next: [state-memory]
 
 bookmarks:                      # anything that is not a service
   vine: {title: Amazon Vine, url: https://www.example.com/vine}
@@ -87,6 +89,7 @@ Every field the file takes. Anything else is refused.
 | | `items` | the keys it holds, in order |
 | `widgets` | `left`, `right` | widget names, top to bottom |
 | `lists` | `reset` | when the [lists](lists.md)' daily reset runs, as `HH:MM` in `timezone`; default `04:00` |
+| | `reporters` | a list's key → the reporters whose reports add [generated items](lists.md#generated-items) to it, in order |
 | `bookmarks` | `title`, `url` | a link that is not a service |
 | `services` | `title`, `url` | a service defined here |
 | | `host` | the host it runs on; when that host is down it turns red with it |
@@ -174,7 +177,7 @@ between the header and the grid and the right's below the grid.
 | `maintenance` | yellow subjects and reporters that have gone silent | nothing is yellow |
 | `reports` | one widget per report, with what it says that act-now and Maintenance do not already show | it has nothing else to say |
 | `report:<reporter>` | just the named reporter, the same way | that report has nothing else to say |
-| `list:<list>` | one list from [`tasks.md`](lists.md): its heading and unticked items | never; an empty list shows its heading |
+| `list:<list>` | one list from [`tasks.md`](lists.md): its heading, unticked items and [generated items](lists.md#generated-items) | never; an empty list shows its heading |
 
 Act-now cannot be hidden: when neither side names it, it heads the left. A widget named twice is
 refused. Maintenance defaults to the left unless placed elsewhere. When no report widget is

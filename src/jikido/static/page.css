@@ -406,6 +406,13 @@ body.editing .menu-tools { display: flex; flex-wrap: wrap; align-items: center; 
   text-decoration: underline; text-underline-offset: 3px;
 }
 .widget.list .sortable-ghost { opacity: 0.4; }
+/* Generated items: from a report, read only, in a quieter tone, two lines at most. */
+.widget.list ul.generated { margin-top: 0.4rem; color: var(--accent); }
+.widget.list ul.items + ul.generated { margin-top: 0.6rem; }
+.widget.list ul.generated li {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere;
+}
 
 /* The lists page: the whole of tasks.md in one text box */
 .lists-page h1 { margin: 0.5rem 0 1.25rem; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; color: var(--accent); }

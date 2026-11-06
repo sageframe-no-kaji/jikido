@@ -1,7 +1,9 @@
 {# One list: its unticked items in file order, each with its unticked sub-items. Signed in, a
    box ticks, the text opens an edit field, items drag, and a field at the foot adds. An item's
    address is its position in the list and among its item's sub-items, ticked ones counted.
-   Signed out with editing on, a square is a button that asks for the password. #}
+   Signed out with editing on, a square is a button that asks for the password. Generated items
+   from the reporters page.yaml names for the list follow in their own list, outside the items,
+   so nothing ticks, edits or drags them. #}
 {% macro row(item, can) -%}
   {%- if can %}<button type="button" class="tick" role="checkbox" aria-checked="false"
     aria-label="Tick {{ item.text }}" title="Tick"></button>
@@ -29,6 +31,11 @@
       {% endif %}
     </li>
     {% endif %}{% endfor %}
+  </ul>
+  {% endif %}
+  {% if generated.get(tasklist.key) %}
+  <ul class="generated" aria-label="From reports">
+    {% for text in generated[tasklist.key] %}<li title="{{ text }}">{{ text }}</li>{% endfor %}
   </ul>
   {% endif %}
   {% if can_edit_lists %}

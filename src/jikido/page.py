@@ -59,10 +59,31 @@ class Header(Strict):
         return ZoneInfo(self.timezone)
 
 
+LIST_KEY = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
+REPORTER = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+
+
 class Lists(Strict):
-    """The lists in tasks.md: when the daily reset runs, on the page's clock."""
+    """The lists in tasks.md: when the daily reset runs, on the page's clock, and which
+    reporters' reports add generated items to which list."""
 
     reset: str = "04:00"
+    reporters: dict[str, list[str]] = {}
+
+    @field_validator("reporters")
+    @classmethod
+    def named(cls, value: dict[str, list[str]]) -> dict[str, list[str]]:
+        for key, names in value.items():
+            if not LIST_KEY.fullmatch(key):
+                raise ValueError(f"{key!r} is not a list key, such as sageframe-next")
+            if not names:
+                raise ValueError(f"{key} names no reporter")
+            for name in names:
+                if not REPORTER.fullmatch(name):
+                    raise ValueError(f"{name!r} is not a reporter name")
+            if len(set(names)) != len(names):
+                raise ValueError(f"{key} names a reporter more than once")
+        return value
 
     @field_validator("reset", mode="before")
     @classmethod
@@ -158,9 +179,9 @@ class Group(Strict):
 def widget_name(value: str) -> str:
     if value in {"act-now", "maintenance", "reports"}:
         return value
-    if value.startswith("report:") and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", value[7:]):
+    if value.startswith("report:") and REPORTER.fullmatch(value[7:]):
         return value
-    if value.startswith("list:") and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", value[5:]):
+    if value.startswith("list:") and LIST_KEY.fullmatch(value[5:]):
         return value
     raise ValueError("widget is act-now, maintenance, reports, report:<reporter> or list:<list>")
 

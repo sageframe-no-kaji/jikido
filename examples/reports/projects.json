@@ -1,0 +1,17 @@
+{
+  "reporter": "projects",
+  "title": "What each project does next",
+  "expected_every": 21600,
+  "entries": [
+    {
+      "subject": "project:garden",
+      "state": "ok",
+      "action": "Garden: plan the spring beds"
+    },
+    {
+      "subject": "project:shed",
+      "state": "ok",
+      "action": "Shed: order the roof felt, then fit the gutter"
+    }
+  ]
+}

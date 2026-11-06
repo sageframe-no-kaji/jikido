@@ -85,6 +85,31 @@ written. The widget reloads with the file as it is now and a notice, and you rep
 The side columns refresh every 30 seconds, but not while a list field is in use or an undo is
 showing.
 
+## Generated items
+
+A [pushed report](reports.md) can add items to a list that no one writes into `tasks.md`.
+`lists: reporters:` in [`page.yaml`](page.md#fields) names, for a list's key, the reporters
+whose reports feed it:
+
+```yaml
+lists:
+  reporters:
+    sageframe-next: [state-memory]
+```
+
+From each named reporter's last good report, every `ok` entry with an `action` is one item; its
+text is the action as sent. Items follow the report's order, and several reporters the order
+named. Entries that are `warn` or `fail` are not items: they stay in act-now and Maintenance.
+
+- They sit below the list's own items, in a quieter tone, two lines at most; the whole text is
+  in the tooltip. A list with nothing unticked still shows them.
+- They cannot be ticked, edited, dragged or deleted, signed in or out. They are never written
+  into `tasks.md`, and no change on the page counts them.
+- They change when the next report arrives. A reporter that goes silent keeps its items and
+  gets its yellow line in Maintenance. An empty report clears them.
+- A key that names no list in `tasks.md` shows a notice under the grid. With no `tasks.md`, or
+  one that cannot be read, there is no notice of it.
+
 ## The Lists page
 
 Signed in, two small icons sit below the last list (with no lists, at the foot of the right

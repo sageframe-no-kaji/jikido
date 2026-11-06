@@ -3,9 +3,9 @@
 How Jikidō is built, for someone deciding whether to run it or contribute to it. The README says
 what it does; this says how the parts fit.
 
-The page, editing, intake, checker, pushed reports, Jikidō's own inventory format, devices and
-the lists file are built. Editing items from a list widget and generated items come before v1.0;
-the Komodo and Kuma readers follow it.
+The page, editing, intake, checker, pushed reports, Jikidō's own inventory format, devices, the
+lists file, editing items from a list widget and generated items are built. The Komodo and Kuma
+readers follow v1.0.
 
 ---
 
@@ -108,8 +108,9 @@ and the reset: [docs/lists.md](lists.md).
 - **Daily reset.** At 04:00 on the page's clock: items marked `#daily` return unticked, ticked
   one-offs are removed, unticked one-offs carry over. The last reset is recorded beside the
   file, so a reset missed while the service was down runs once on start.
-- **Generated items.** Reporters can add items to a list. They render in a different tone, cannot
-  be ticked or edited, and are not written into `tasks.md`.
+- **Generated items.** `page.yaml` names the reporters whose reports feed a list; each `ok`
+  entry with an action is an item. They render in a quieter tone, cannot be ticked, edited or
+  dragged, and are not written into `tasks.md`.
 
 ### The watch
 

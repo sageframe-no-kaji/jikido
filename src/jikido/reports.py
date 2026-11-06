@@ -107,6 +107,20 @@ class Saved(BaseModel):
         return found
 
 
+def generated(reports: list[Saved], names: list[str]) -> list[str]:
+    """A list's generated items: the action of every ok entry that has one, from each named
+    reporter in the order named, each in its report's order. Non-ok entries belong to act-now
+    and Maintenance, so they are not items too."""
+    by_name = {saved.report.reporter: saved for saved in reports}
+    return [
+        entry.action
+        for name in names
+        if name in by_name
+        for entry in by_name[name].report.entries
+        if entry.state == "ok" and entry.action
+    ]
+
+
 class ReportStore:
     """Each reporter replaces one file atomically; invalid pushes never reach this writer."""
 

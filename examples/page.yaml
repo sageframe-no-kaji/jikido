@@ -27,6 +27,10 @@ services:
   notes: {title: Notes, url: https://notes.example.net, host: attic}
   printer: {title: Printer, url: http://printer.example.net, check: false}
 
+lists:                          # the lists in tasks.md (docs/lists.md)
+  reporters:                    # generated items: a pushed report's ok entries with an action
+    sageframe-next: [projects]  # here, reports/projects.json pushed as the reporter projects
+
 hosts:                          # machines to ping; a service on one turns red when it is down
   attic: {addresses: [192.0.2.10, 198.51.100.10]}
 
