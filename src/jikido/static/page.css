@@ -333,13 +333,28 @@ img.icon { object-fit: contain; padding: 0.15rem; }
 }
 .widget.list input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .widget.list .add-row { display: flex; align-items: center; gap: 0.3rem; margin-top: 0.6rem; }
-.widget.list .list-level, .widget.list .add-out {
-  padding: 0 0.3rem; font: inherit; font-size: 1.05rem; line-height: 1.3; color: var(--accent);
+.widget.list .list-add.under { margin-left: 1.7rem; }
+.widget.list .list-level, .widget.list .add-level {
+  flex: none; padding: 0 0.3rem; font: inherit; font-size: 1.05rem; line-height: 1.3; color: var(--accent);
   background: none; border: 0; border-radius: 3px; cursor: pointer;
 }
-.widget.list .list-level:hover, .widget.list .add-out:hover { color: var(--ink); background: var(--rule); }
-/* The ⇤ fills the indent, so the field sits where a sub-item's text does. */
-.widget.list .add-out { flex: none; width: 1.4rem; padding: 0; }
+.widget.list .list-level:hover, .widget.list .add-level:hover { color: var(--ink); background: var(--rule); }
+/* Below the lists, signed in: two small grey icons, and nothing else. */
+.side .list-tools { display: flex; align-items: center; justify-content: flex-end; gap: 0.15rem; margin-top: 0.4rem; }
+.side .list-tools:first-child { margin-top: 0; }
+.list-tools [hidden] { display: none; }
+.side .list-tools .notice { flex: 1; margin: 0; }
+.list-tools button, .list-tools a {
+  display: inline-flex; padding: 0.1rem 0.25rem; font-size: 1.1rem; line-height: 1; color: var(--accent);
+  background: none; border: 0; border-radius: 3px; cursor: pointer; opacity: 0.6;
+}
+.list-tools button:hover, .list-tools a:hover, .list-tools button:focus-visible, .list-tools a:focus-visible {
+  opacity: 1; color: var(--ink); background: var(--rule);
+}
+.list-tools .list-name {
+  flex: 1; min-width: 0; padding: 0.15rem 0.35rem; font: inherit; color: var(--ink);
+  background: var(--ground); border: 1px solid var(--rule); border-radius: 3px;
+}
 .widget.list .list-add::placeholder { color: var(--accent); }
 .widget.list .list-delete {
   padding: 0 0.35rem; font: inherit; font-size: 1.1rem; line-height: 1.2; color: var(--accent);

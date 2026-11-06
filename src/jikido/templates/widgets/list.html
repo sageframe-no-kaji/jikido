@@ -33,6 +33,8 @@
   {% endif %}
   {% if can_edit_lists %}
   <div class="add-row"><input type="text" class="list-add" placeholder="add"
-         aria-label="Add to {{ tasklist.title }}" autocomplete="off" enterkeyhint="done"></div>
+         aria-label="Add to {{ tasklist.title }}" autocomplete="off" enterkeyhint="done">
+    {%- if tasklist.open %}<button type="button" class="add-level" title="Add as a sub-item (Tab)"
+      aria-label="Add as a sub-item (Tab)">⇥</button>{% endif %}</div>
   {% endif %}
 </section>

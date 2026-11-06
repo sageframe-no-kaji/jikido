@@ -37,7 +37,7 @@ FILE = "tasks.md"
 RECORD = "lists-reset.json"
 # A new file opens with the format as an HTML comment: kept, never shown, hidden by renderers.
 # No line in it may start with `## `, or the parser would read a list there.
-STARTER = """\
+FORMAT = """\
 <!--
 Jikidō lists. Each "##" heading starts a list, shown as a widget.
   - [ ] an item        - [x] ticked: hidden now, removed at 04:00
@@ -47,9 +47,8 @@ Any other indented line under an item is a note: kept, not shown.
 Anything else, like this comment, is kept and never shown.
 Format: docs/lists.md
 -->
-
-## Today
 """
+STARTER = FORMAT + "\n## Today\n"
 MAX_BYTES = 1024 * 1024
 CHECK_SECONDS = 60
 
@@ -314,6 +313,24 @@ def add(tasks: Tasks, key: str, text: str, under: bool = False) -> str:
     return rewrite(tasks, change)
 
 
+def new_list(tasks: Tasks, title: str) -> str:
+    """A new, empty list at the end of the file, after a blank line. A file with nothing in it
+    gets the format comment first, as a new file from the Lists page does."""
+    name = one_line(title).lstrip("#").strip()
+    if not name:
+        raise pagefile.EditError("a list needs a name")
+    text = tasks.render()
+    if not text:
+        return f"{FORMAT}\n## {name}\n"
+    last = tasks.lines[-1]
+    end = next((ending(line) for line in reversed(tasks.lines) if ending(line)), "\n")
+    if not ending(last):
+        text += end
+    if body_of(last).strip():
+        text += end
+    return f"{text}## {name}{end}"
+
+
 def tick(tasks: Tasks, key: str, pos: int, sub: int | None, done: bool) -> str:
     """Tick or untick one item; only its box changes."""
     item, _ = locate(tasks, key, pos, sub)
@@ -473,8 +490,9 @@ class ListsFile:
                 raise pagefile.StaleError
             self._write(body)
 
-    def change(self, sent: str, change: Change) -> None:
-        """Apply one change from the page, if the file is still the one the page read."""
+    def change(self, sent: str, change: Change, create: bool = False) -> None:
+        """Apply one change from the page, if the file is still the one the page read. With
+        create, a missing file counts as an empty one and is written."""
         with self.lock:
             try:
                 data = self.read()
@@ -482,8 +500,9 @@ class ListsFile:
                 raise pagefile.EditError(cannot_read(exc)) from exc
             if fingerprint(data or b"") != sent:
                 raise pagefile.StaleError
-            if data is None:
-                raise pagefile.EditError("there is no tasks.md yet: open Lists in the menu")
+            if data is None and not create:
+                raise pagefile.EditError("there is no tasks.md yet")
+            data = data or b""
             try:
                 text = data.decode("utf-8")
             except UnicodeDecodeError as exc:

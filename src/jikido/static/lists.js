@@ -1,6 +1,6 @@
 // The list widgets, signed in: tick (with an undo for 8 s), edit in place, add, delete, drag,
 // and Tab or Shift-Tab (or the field's ⇥ and ⇤) to make an item a sub-item or top-level again.
-// Signed out, a square opens the password field.
+// Signed out, a square opens the password field. Below the lists, + makes a new list.
 // Every action is one write carrying the fingerprint of the file the widget was read with. The
 // server answers with the widget's side column redrawn, and the other side is fetched again.
 // An item is addressed by its list's key, its position among the list's items and, for a
@@ -48,7 +48,7 @@ function findItem(widget, pos, sub) {
 async function act(action, widget, body) {
   const aside = widget.closest("aside.side");
   const side = aside.id === "side-left" ? "left" : "right";
-  const key = widget.dataset.key;
+  const key = widget.dataset.key || "";
   const response = await fetch("/lists/item/" + action, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -271,19 +271,47 @@ async function changeLevel(input, outward) {
 const addLevels = new Map();
 
 function setUnder(field, under) {
+  const button = field.closest(".add-row").querySelector(".add-level");
+  if (!button) return; // nothing showing to go under
   field.classList.toggle("under", under);
   field.placeholder = under ? "add a sub-item" : "add";
-  const row = field.closest(".add-row");
-  const back = row.querySelector(".add-out");
-  if (under && !back) row.prepend(fieldButton("add-out", "Back to the top level (Shift-Tab)", "⇤"));
-  if (!under && back) back.remove();
+  button.textContent = under ? "⇤" : "⇥";
+  const label = under ? "Back to the top level (Shift-Tab)" : "Add as a sub-item (Tab)";
+  button.title = label;
+  button.setAttribute("aria-label", label);
   if (under) addLevels.set(widgetOf(field).dataset.key, true);
   else addLevels.delete(widgetOf(field).dataset.key);
 }
 
 function addLevel(field, under) {
-  if (under && !widgetOf(field).querySelector("ul.items > li.top")) return;
   setUnder(field, under);
+}
+
+// A new list: the + becomes a field for its name, and Enter makes it.
+function openNewList(button) {
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "list-name";
+  input.placeholder = "new list";
+  input.setAttribute("aria-label", "Name of the new list");
+  input.setAttribute("enterkeyhint", "done");
+  button.hidden = true;
+  button.before(input);
+  input.focus();
+}
+
+function closeNewList(input) {
+  const button = input.parentElement.querySelector(".list-new");
+  if (button) button.hidden = false;
+  input.remove();
+}
+
+async function newList(input) {
+  const name = input.value.trim();
+  if (!name) return closeNewList(input);
+  input.disabled = true;
+  const result = await act("new-list", input.closest(".list-tools"), { text: name });
+  if (result && result.ok && result.item) findWidget(result.item)?.querySelector(".list-add")?.focus();
 }
 
 async function addItem(input) {
@@ -302,15 +330,18 @@ async function addItem(input) {
 
 // Signed out, a square asks for the password, as the pencil does, without opening edit mode.
 document.addEventListener("click", (event) => {
-  if (!event.target.closest(".widget.list button[data-sign-in]")) return;
-  window.dispatchEvent(new CustomEvent("jikido-sign-in"));
+  if (event.target.closest(".widget.list button[data-sign-in]")) {
+    window.dispatchEvent(new CustomEvent("jikido-sign-in"));
+  }
+  const add = event.target.closest(".list-tools button.list-new");
+  if (add) openNewList(add);
 });
 
 // A press on a button in a list field must not count as leaving the field. Buttons take no
 // focus on a phone, so the field's blur cannot tell by itself.
 let pressing = false;
 document.addEventListener("pointerdown", (event) => {
-  pressing = Boolean(event.target.closest(".widget.list .edit-field button, .widget.list .add-out"));
+  pressing = Boolean(event.target.closest(".widget.list .edit-field button, .widget.list .add-level"));
 });
 
 document.addEventListener("click", (event) => {
@@ -320,13 +351,13 @@ document.addEventListener("click", (event) => {
   const undo = target.closest("button.undo-button");
   const remove = target.closest("button.list-delete");
   const level = target.closest("button.list-level");
-  const back = target.closest("button.add-out");
+  const addLevelButton = target.closest("button.add-level");
   pressing = false;
   if (level) {
     changeLevel(level.closest(".edit-field").querySelector(".list-edit"), level.matches(".out"));
-  } else if (back) {
-    const field = back.closest(".add-row").querySelector(".list-add");
-    setUnder(field, false);
+  } else if (addLevelButton) {
+    const field = addLevelButton.closest(".add-row").querySelector(".list-add");
+    setUnder(field, !field.classList.contains("under"));
     field.focus();
   } else if (box) {
     tick(box.closest("li.item"));
@@ -341,14 +372,21 @@ document.addEventListener("click", (event) => {
 
 // On a desktop, a press on a field's button keeps the focus in the field.
 document.addEventListener("mousedown", (event) => {
-  if (event.target.closest(".widget.list .edit-field button, .widget.list .add-out")) {
+  if (event.target.closest(".widget.list .edit-field button, .widget.list .add-level")) {
     event.preventDefault();
   }
 });
 
 document.addEventListener("keydown", (event) => {
   const input = event.target;
-  if (input.matches(".widget.list .list-add") && event.key === "Enter") {
+  if (input.matches(".list-tools .list-name")) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      newList(input);
+    } else if (event.key === "Escape") {
+      closeNewList(input);
+    }
+  } else if (input.matches(".widget.list .list-add") && event.key === "Enter") {
     event.preventDefault();
     addItem(input);
   } else if (input.matches(".widget.list .list-add") && event.key === "Tab") {
@@ -371,6 +409,10 @@ document.addEventListener("keydown", (event) => {
 
 document.addEventListener("focusout", (event) => {
   const input = event.target;
+  if (input.matches(".list-tools .list-name") && !input.disabled) {
+    setTimeout(() => input.isConnected && closeNewList(input), 0);
+    return;
+  }
   if (!input.matches(".widget.list .list-edit") || input.disabled) return;
   const li = input.closest("li.item");
   // Wait a moment: a press on the field's buttons keeps it open, and Tab's write disables the

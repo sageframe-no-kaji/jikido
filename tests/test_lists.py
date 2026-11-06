@@ -615,3 +615,31 @@ def test_add_under_the_last_item_showing() -> None:
     )
     with pytest.raises(pagefile.EditError, match="no item showing"):
         lists.add(parse("## A\n- [x] a\n"), "a", "x", under=True)
+
+
+@pytest.mark.parametrize(
+    ("text", "after"),
+    [
+        ("## A\n- [ ] a\n", "## A\n- [ ] a\n\n## B\n"),
+        ("## A\n- [ ] a\n\n", "## A\n- [ ] a\n\n## B\n"),
+        ("## A\r\n- [ ] a", "## A\r\n- [ ] a\r\n\r\n## B\r\n"),
+        ("x", "x\n\n## B\n"),
+        ("", lists.FORMAT + "\n## B\n"),
+    ],
+)
+def test_new_list_goes_at_the_end(text: str, after: str) -> None:
+    assert lists.new_list(parse(text), " ## B ") == after
+
+
+def test_a_new_list_needs_a_name() -> None:
+    with pytest.raises(pagefile.EditError, match="needs a name"):
+        lists.new_list(parse(""), " ### ")
+
+
+def test_the_starter_is_the_format_and_today() -> None:
+    assert lists.STARTER == lists.FORMAT + "\n## Today\n"
+
+
+def test_change_can_create_the_file(store: ListsFile) -> None:
+    store.change(lists.fingerprint(b""), lambda t: lists.new_list(t, "A"), create=True)
+    assert store.path.read_text().endswith("## A\n")

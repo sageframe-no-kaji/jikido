@@ -80,8 +80,9 @@ search engine.
 
 - **Colour on items.** Red and yellow colour the item's name in place. Nothing moves or animates.
   No green.
-- **The menu.** The Lists page, your pushed page sets, and a devices page: one table of the
-  inventory's devices, sorted by where, present only when there are devices.
+- **The menu.** Your pushed page sets, and a devices page: one table of the inventory's devices,
+  sorted by where, present only when there are devices. With neither, there is no menu. The
+  lists' own page opens from an icon below the lists.
 - **Edit mode.** A toggle. Drag, add and remove panes, pick group members by checkbox, choose
   icons, edit bookmarks, header settings and messages.
 - **New services.** Each entry can be placed in a group or dismissed. Dismissals are stored by a

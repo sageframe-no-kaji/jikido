@@ -90,12 +90,12 @@ class ListAction(BaseModel):
     under: bool = False
 
 
-LIST_ACTIONS = frozenset({"add", "tick", "edit", "delete", "move", "indent", "outdent"})
+LIST_ACTIONS = frozenset({"add", "tick", "edit", "delete", "move", "indent", "outdent", "new-list"})
 
 
 def list_change(action: str, body: ListAction, moved: list[str]) -> lists.Change:
     """The change an item action makes. An indent or outdent puts the item's new address in
-    moved, so the page can reopen its field there."""
+    moved, so the page can reopen its field there; a new list puts its key."""
 
     def indent(tasks: lists.Tasks) -> str:
         parent = lists.under(tasks, body.key, body.pos)
@@ -110,6 +110,11 @@ def list_change(action: str, body: ListAction, moved: list[str]) -> lists.Change
         moved.append(f"{body.pos + 1}")
         return after
 
+    def new_list(tasks: lists.Tasks) -> str:
+        after = lists.new_list(tasks, body.text or "")
+        moved.append(lists.parse(after).lists[-1].key)
+        return after
+
     changes: dict[str, lists.Change] = {
         "add": lambda t: lists.add(t, body.key, body.text or "", body.under),
         "tick": lambda t: lists.tick(t, body.key, body.pos, body.sub, body.done),
@@ -118,6 +123,7 @@ def list_change(action: str, body: ListAction, moved: list[str]) -> lists.Change
         "move": lambda t: lists.move(t, body.key, body.pos, body.sub, body.to),
         "indent": indent,
         "outdent": outdent,
+        "new-list": new_list,
     }
     return changes[action]
 
@@ -325,11 +331,22 @@ def make_router(
         current, _ = store.load()
         parsed, _, sent = tasks.snapshot()
         found = {task_list.key: task_list for task_list in parsed.lists} if parsed else {}
+        sides = current.widgets.sides(list(found))
+        signed_in = session.signed_in(settings, request)
+
+        def lists_on(where: str) -> list[str]:
+            return [w for w in sides[where] if w.startswith("list:") and w[5:] in found]
+
+        # The lists' own icons follow the last list on the right, or on the left when every
+        # list is there; with no lists, the foot of the right column.
+        tools_side = "left" if lists_on("left") and not lists_on("right") else "right"
         return status(built) | {
-            "widgets": current.widgets.sides(list(found))[side],
+            "widgets": sides[side],
+            "list_tools": signed_in and side == tools_side,
+            "last_list": (lists_on(tools_side) or [""])[-1],
             "lists": found,
             "fingerprint": sent,
-            "can_edit_lists": session.signed_in(settings, request),
+            "can_edit_lists": signed_in,
             "lists_editable": settings.edit_password is not None,
             "refused": refused or {},
         }
@@ -437,18 +454,19 @@ def make_router(
         return RedirectResponse("/lists?saved=1", status_code=303)
 
     def list_action(
-        request: Request, change: lists.Change, body: ListAction, moved: list[str]
+        request: Request, action: str, change: lists.Change, body: ListAction, moved: list[str]
     ) -> Response:
         """Apply one item action and answer with the widget's side column, read afresh."""
         refused, status_code = "", 200
         try:
-            tasks.change(body.fingerprint, change)
+            tasks.change(body.fingerprint, change, create=action == "new-list")
         except pagefile.StaleError:
             refused, status_code = lists.STALE_ITEM, 409
         except pagefile.EditError as exc:
             refused, status_code = str(exc), 400
         built, _ = catalog()
-        context = side_context(built, body.side, request, {body.key: refused} if refused else None)
+        refusals = {body.key: refused} if refused else None
+        context = side_context(built, body.side, request, refusals)
         response = templates.TemplateResponse(
             request, "_side.html", context, status_code=status_code
         )
@@ -473,7 +491,7 @@ def make_router(
             raise HTTPException(422, "not a list action") from exc
         moved: list[str] = []
         change = list_change(action, body, moved)
-        return await asyncio.to_thread(list_action, request, change, body, moved)
+        return await asyncio.to_thread(list_action, request, action, change, body, moved)
 
     @router.get("/tasks.md")
     def tasks_md() -> Response:

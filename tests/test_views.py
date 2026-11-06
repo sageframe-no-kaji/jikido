@@ -263,7 +263,8 @@ devices:
 def test_no_devices_no_devices_link(client: TestClient, dataset: Path) -> None:
     html = client.get("/").text
     assert 'href="/devices"' not in html
-    assert 'class="menu"' in html and 'href="/lists"' in html  # Lists is always in the menu
+    # Lists is not in the menu, and a menu with nothing in it is not shown.
+    assert 'class="menu"' not in html and 'href="/lists"' not in html
     assert bar_items(html, "jikido-devices") == []
     assert client.get("/devices").status_code == 404
     (dataset / "inventory" / "devices.yaml").write_text("devices: {}\n")
@@ -609,3 +610,61 @@ def test_a_sub_item_written_by_hand_shows_under_its_item(client: TestClient, dat
     assert shown(top) == ["paint"]
     assert shown(subs) == ["buy brushes", "sand"] and "↻" in subs
     assert "hidden with it" not in today
+
+
+def tools(html: str) -> str:
+    found = re.search(r'<div class="list-tools".*?</div>', html, re.S)
+    return found.group(0) if found else ""
+
+
+def test_the_lists_icons_sit_below_the_lists(settings: Settings, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    client = lists_client(settings)
+    right = client.get("/partials/side/right").text
+    assert right.count('class="list-tools"') == 1
+    assert right.index('aria-label="List: Later"') < right.index('class="list-tools"')
+    assert 'href="/lists"' in tools(right) and "list-new" in tools(right)
+    assert fingerprint_in(tools(right)) == lists.fingerprint(TASKS.encode())
+    assert "list-tools" not in client.get("/partials/side/left").text
+    # Every list on the left: the icons follow them there.
+    page = dataset / "page.yaml"
+    page.write_text(
+        page.read_text() + "widgets:\n  left: [list:today, list:sageframe-next, list:later]\n"
+    )
+    left = client.get("/partials/side/left").text
+    assert left.index('aria-label="List: Later"') < left.index('class="list-tools"')
+    assert "list-tools" not in client.get("/partials/side/right").text
+    # Signed out, no icons.
+    signed_out = lists_client(settings, signed_in=False)
+    assert "list-tools" not in signed_out.get("/partials/side/left").text
+
+
+def test_with_no_lists_the_right_column_holds_only_the_icons(
+    settings: Settings, dataset: Path
+) -> None:
+    client = lists_client(settings)
+    right = client.get("/partials/side/right").text
+    assert right.strip() == tools(right) and "widget" not in right
+
+
+def test_a_new_list_from_the_page(settings: Settings, dataset: Path) -> None:
+    client = lists_client(settings)
+    path = dataset / "tasks.md"
+    response = item_action(client, "new-list", lists.fingerprint(b""), key="", text="Groceries")
+    assert response.status_code == 200 and response.headers["X-Jikido-Item"] == "groceries"
+    assert path.read_text() == lists.FORMAT + "\n## Groceries\n"
+    assert 'aria-label="List: Groceries"' in response.text
+    sent = lists.fingerprint(path.read_bytes())
+    item_action(client, "new-list", sent, key="", text="## Hardware")
+    assert path.read_text().endswith("## Groceries\n\n## Hardware\n")
+    response = item_action(client, "new-list", sent, key="", text="Late")
+    assert response.status_code == 409 and lists.STALE_ITEM in tools(response.text)
+
+
+def test_the_add_field_offers_its_level_when_an_item_shows(
+    settings: Settings, dataset: Path
+) -> None:
+    (dataset / "tasks.md").write_text(TASKS)
+    right = lists_client(settings).get("/partials/side/right").text
+    assert 'class="add-level"' in widget(right, "Today")
+    assert 'class="add-level"' not in widget(right, "Sageframe next")  # nothing showing

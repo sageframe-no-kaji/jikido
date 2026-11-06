@@ -2,7 +2,8 @@
 
 The lists are one markdown file, `tasks.md`, in the data folder beside `page.yaml`. Each `##`
 section is one list, shown on the page as a widget. The file is plain GitHub checklist markdown,
-so any editor can open it in place, and the page can open it too: **Lists** in the menu.
+so any editor can open it in place, and the page can open it too: the markdown icon below the
+lists.
 
 ```markdown
 ## Today
@@ -63,8 +64,9 @@ and does not open edit mode.
   and Shift-Tab do below, so a phone can do it too.
 - **Add.** The field at the foot of a widget adds an unticked item after the list's last item
   and its lines. Type `#daily` at the end to make it daily. Tab in the field moves it under the
-  last item showing, and what you add there is a sub-item of that item. The field stays there
-  for the next one, until Shift-Tab, or the ⇤ beside it, brings it back to the top level.
+  last item showing, and what you add there is a sub-item of that item; so does the ⇥ beside the
+  field, which then reads ⇤. The field stays there for the next one, until Shift-Tab or the ⇤
+  brings it back to the top level.
 - **Reorder.** Drag an item; on a touch screen, press and hold it first, so a swipe still
   scrolls the page. An item moves with its sub-items and notes; a sub-item moves among
   its item's sub-items. Nothing moves between lists or between levels by dragging.
@@ -85,7 +87,10 @@ showing.
 
 ## The Lists page
 
-**Lists** in the menu opens `/lists`: the whole file in a text box, with a Save button. With no
+Signed in, two small icons sit below the last list (with no lists, at the foot of the right
+column): **+** asks for a name and adds a new, empty `##` list at the end of the file, and the
+markdown icon opens `/lists`: the whole file in a text box, with a Save button. Signed out,
+neither shows; `/lists` is still readable at its address. With no
 `tasks.md`, the box holds the format as an HTML comment and an empty `## Today`; nothing is
 written until Save. `/tasks.md` serves the file as it is, to read or download.
 

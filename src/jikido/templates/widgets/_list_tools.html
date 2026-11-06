@@ -1,0 +1,6 @@
+{# The lists' own icons, signed in: a new list, and the whole file as markdown. #}
+<div class="list-tools" data-fingerprint="{{ fingerprint }}">
+  {% if refused.get("") %}<p class="notice">{{ refused[""] }}</p>{% endif %}
+  <button type="button" class="list-new" title="New list" aria-label="New list"><span class="mdi mdi-plus" aria-hidden="true"></span></button>
+  <a class="list-md" href="/lists" title="tasks.md as markdown" aria-label="Open tasks.md as markdown"><span class="mdi mdi-language-markdown-outline" aria-hidden="true"></span></a>
+</div>
