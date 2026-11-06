@@ -281,3 +281,69 @@ def test_new_services_pane_count_place_and_dismiss(stocked: Settings, editor: Te
     assert "dismissed: [box-notes]" in (stocked.data_dir / "page.yaml").read_text()
     assert 'class="new-pane"' not in editor.get("/partials/grid?edit=1").text
     assert 'class="count"' not in editor.get("/").text
+
+
+# Pages from the menu: uploaded and removed in edit mode, behind the session.
+
+UPLOAD = b"<html><head><title>Boiler</title></head><body>hot</body></html>"
+
+
+def menu_of(html: str) -> str:
+    return html[html.index('<details class="menu') : html.index("</details>")]
+
+
+def test_an_editable_page_always_draws_the_menu(editable: Settings) -> None:
+    # Nothing to list: the menu is drawn, marked empty, so edit mode can show it for its +.
+    html = TestClient(create_app(editable)).get("/").text
+    menu = menu_of(html)
+    assert 'class="menu empty"' in menu and "data-upload-page" in menu
+    assert "open" not in menu.split(">", 1)[0]
+
+
+def test_uploading_and_removing_a_page(editor: TestClient, editable: Settings) -> None:
+    response = editor.post("/edit/page?file=boiler.html&name=Boiler+room", content=UPLOAD)
+    assert response.status_code == 200 and "X-Jikido-Refused" not in response.headers
+    # The menu comes back open and not empty: the page by its given name, with a remove button.
+    assert '<details class="menu" open>' in response.text
+    assert '<a href="/docs/pages/boiler-room.html">Boiler room</a>' in response.text
+    assert 'data-remove-page="boiler-room.html"' in response.text
+    assert editor.get("/docs/pages/boiler-room.html").content == UPLOAD
+    menu = menu_of(editor.get("/").text)
+    assert '<p class="menu-set">pages</p>' in menu and 'class="menu empty"' not in menu
+
+    response = editor.delete("/edit/page/boiler-room.html")
+    assert response.status_code == 200 and "X-Jikido-Refused" not in response.headers
+    assert "boiler-room" not in response.text and 'class="menu empty" open' in response.text
+    assert editor.get("/docs/pages/boiler-room.html").status_code == 404
+
+
+def test_uploads_come_after_the_pushed_sets(editor: TestClient, editable: Settings) -> None:
+    root = editable.data_dir / "docs" / "zebra"
+    root.mkdir(parents=True)
+    (root / "index.html").write_text("<title>Zebra</title>")
+    editor.post("/edit/page?file=a.html&name=Alpha", content=UPLOAD)
+    menu = menu_of(editor.get("/").text)
+    assert menu.index(">zebra<") < menu.index(">pages<") < menu.index("data-upload-page")
+    # Pushed pages carry no remove button.
+    assert menu.count("data-remove-page") == 1
+
+
+def test_refused_page_writes_show_in_the_menu(editor: TestClient) -> None:
+    editor.post("/edit/page?file=a.html&name=Boiler", content=UPLOAD)
+    response = editor.post("/edit/page?file=b.html&name=boiler", content=b"other")
+    assert response.headers["X-Jikido-Refused"] == "1"
+    assert '<p class="notice">a page called boiler.html is already in pages</p>' in response.text
+    response = editor.delete("/edit/page/nothing.html")
+    assert response.headers["X-Jikido-Refused"] == "1"
+    assert "no page called nothing.html in pages" in response.text
+
+
+def test_page_writes_need_the_session(editable: Settings) -> None:
+    client = TestClient(create_app(editable))
+    assert client.post("/edit/page?file=a.html&name=A", content=UPLOAD).status_code == 401
+    assert client.delete("/edit/page/a.html").status_code == 401
+    assert not (editable.data_dir / "docs").exists()
+
+
+def test_without_editing_an_empty_menu_is_not_drawn(client: TestClient) -> None:
+    assert '<details class="menu' not in client.get("/").text

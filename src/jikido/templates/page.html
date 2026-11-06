@@ -42,22 +42,7 @@
     </div>
     <dialog id="editor-dialog" class="editor-dialog"></dialog>
     {% endif %}
-    {% if has_devices or infra_pages %}
-    <details class="menu">
-      <summary class="corner-button" aria-label="Menu" title="Menu">
-        <span class="mdi mdi-menu" aria-hidden="true"></span>
-      </summary>
-      <div class="menu-list">
-        {% if has_devices %}<ul><li><a href="/devices">Devices</a></li></ul>{% endif %}
-        {% for set_name, entries in infra_pages %}
-        <p class="menu-set">{{ set_name }}</p>
-        <ul>
-          {% for label, href in entries %}<li><a href="{{ href }}">{{ label }}</a></li>{% endfor %}
-        </ul>
-        {% endfor %}
-      </div>
-    </details>
-    {% endif %}
+    {% include "_menu.html" %}
   </nav>
   <main>
     <form class="bar{% if query %} open{% endif %}" x-data="bar" :class="{ open: q }"

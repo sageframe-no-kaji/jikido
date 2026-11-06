@@ -187,6 +187,31 @@ img.icon { object-fit: contain; padding: 0.15rem; }
 .menu-list ul { margin: 0 0 0.3rem; padding: 0; list-style: none; }
 .menu-list a { display: block; padding: 0.3rem 0.9rem; white-space: nowrap; }
 .menu-list a:hover { background: var(--ground); }
+/* Pages from the menu: an empty menu, the + and the ×s show only in edit mode */
+.menu.empty { display: none; }
+body.editing .menu.empty { display: block; }
+.menu-list ul.uploaded li { display: flex; align-items: center; }
+.menu-list ul.uploaded a { flex: 1; }
+.menu-remove, .menu-tools { display: none; }
+body.editing .menu-remove {
+  display: inline-flex; margin-right: 0.5rem; padding: 0.1rem 0.35rem; font-size: 1rem; line-height: 1;
+  color: var(--accent); background: none; border: 0; border-radius: 3px; cursor: pointer; opacity: 0.6;
+}
+body.editing .menu-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.3rem; padding: 0.1rem 0.6rem; }
+.menu-tools .notice { flex-basis: 100%; margin: 0; white-space: normal; }
+.menu-add {
+  position: relative; display: inline-flex; padding: 0.1rem 0.25rem; font-size: 1.1rem; line-height: 1; color: var(--accent);
+  border-radius: 3px; cursor: pointer; opacity: 0.6;
+}
+.menu-add[hidden] { display: none; }
+.menu-add input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.menu-remove:hover, .menu-remove:focus-visible, .menu-add:hover, .menu-add:focus-within {
+  opacity: 1; color: var(--ink); background: var(--rule);
+}
+.menu-tools .page-name {
+  flex: 1; min-width: 0; padding: 0.15rem 0.35rem; font: inherit; font-size: 0.9rem; color: var(--ink);
+  background: var(--ground); border: 1px solid var(--rule); border-radius: 3px;
+}
 .editor { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
 .signin input {
   width: 9rem; padding: 0.3rem 0.5rem; font: inherit; border: 1px solid var(--rule);

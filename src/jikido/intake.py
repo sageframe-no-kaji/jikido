@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import ValidationError
 
 from jikido.config import Settings
+from jikido.docs import UPLOADS
 from jikido.inventory import InventoryError, entry_count, validate
 from jikido.reports import MAX_REPORT_BYTES, Report, ReportStore
 from jikido.storage import PagesError, store_pages, write_atomic
@@ -79,6 +80,8 @@ def make_router(settings: Settings) -> APIRouter:
     async def push_pages(name: str, request: Request) -> dict[str, object]:
         if not SET_NAME.match(name):
             raise HTTPException(422, "a page set name is lowercase letters, digits, - and _")
+        if name == UPLOADS:
+            raise HTTPException(422, f"{UPLOADS} is the page's own set; push under another name")
         body = await read_body(request, MAX_INVENTORY_BYTES * 4)
         try:
             count = store_pages(settings.data_dir / "docs", name, body)

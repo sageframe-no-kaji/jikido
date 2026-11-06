@@ -1,5 +1,6 @@
 """The page: the full page at `/`, its refreshed regions as partials, the devices page, the
-lists page and `tasks.md`, the dataset's icons, and the page's writes behind the edit session.
+lists page and `tasks.md`, the dataset's icons, and the page's writes behind the edit session,
+which include the pages uploaded from the menu.
 
 `?q=` runs the bar's rule on the server and redirects, so a browser's address bar can use
 Jikidō as its search engine. A list widget's item actions post to `/lists/item/<action>` and
@@ -186,6 +187,7 @@ def make_router(
     """Routes that read the dataset and render; nothing here writes."""
     router = APIRouter()
     icons_dir = settings.data_dir / "icons"
+    docs_dir = settings.data_dir / "docs"
     page_path = settings.data_dir / "page.yaml"
 
     watch = watch or Watch()
@@ -378,6 +380,23 @@ def make_router(
             return render_grid(request, True, [str(exc)])
         return render_grid(request, True)
 
+    def menu_context() -> dict[str, Any]:
+        return {
+            "infra_pages": docs.pages(docs_dir),
+            "uploaded": docs.uploads(docs_dir),
+            "uploads_set": docs.UPLOADS,
+            "has_devices": bool(devices()),
+            "editable": settings.edit_password is not None,
+        }
+
+    def render_menu(request: Request, notice: str = "") -> Response:
+        """The menu redrawn and left open, after an upload or a removal."""
+        context = menu_context() | {"menu_open": True, "menu_notice": notice}
+        response = templates.TemplateResponse(request, "_menu.html", context)
+        if notice:
+            response.headers["X-Jikido-Refused"] = "1"
+        return response
+
     @router.get("/", response_class=HTMLResponse)
     def page(
         request: Request, q: str | None = None, skip: str | None = None, slot: str | None = None
@@ -393,13 +412,10 @@ def make_router(
             "sides": {side: side_context(built, side, request) for side in ("left", "right")},
             "query": q or "",
             "search": current.links.search or "",
-            "infra_pages": docs.pages(settings.data_dir / "docs"),
-            "has_devices": bool(devices()),
             "signed_in": session.signed_in(settings, request),
-            "editable": settings.edit_password is not None,
             "new_count": len(built.new),
         }
-        return templates.TemplateResponse(request, "page.html", context)
+        return templates.TemplateResponse(request, "page.html", context | menu_context())
 
     @router.post("/dismiss", status_code=204)
     def dismiss(subject: str, problem: str) -> Response:
@@ -638,6 +654,26 @@ def make_router(
         except icons.UploadError as exc:
             return icon_results(request, key, "", error=str(exc))
         return icon_results(request, key, PurePath(stored).stem, uploaded=stored)
+
+    @router.post("/edit/page", response_class=HTMLResponse)
+    async def upload_page(request: Request, file: str, name: str) -> Response:
+        """One HTML page into the page's own set, under the menu name given."""
+        need_session(request)
+        data = await request.body()
+        try:
+            docs.save_upload(docs_dir, file, name, data)
+        except docs.UploadError as exc:
+            return render_menu(request, str(exc))
+        return render_menu(request)
+
+    @router.delete("/edit/page/{file}", response_class=HTMLResponse)
+    def remove_page(request: Request, file: str) -> Response:
+        need_session(request)
+        try:
+            docs.remove_upload(docs_dir, file)
+        except docs.UploadError as exc:
+            return render_menu(request, str(exc))
+        return render_menu(request)
 
     @router.post("/edit/header", response_class=HTMLResponse)
     def edit_header(body: HeaderEdit, request: Request) -> Response:

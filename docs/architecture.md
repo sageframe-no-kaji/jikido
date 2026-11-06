@@ -80,11 +80,16 @@ search engine.
 
 - **Colour on items.** Red and yellow colour the item's name in place. Nothing moves or animates.
   No green.
-- **The menu.** Your pushed page sets, and a devices page: one table of the inventory's devices,
-  sorted by where, present only when there are devices. With neither, there is no menu. The
-  lists' own page opens from an icon below the lists.
+- **The menu.** A devices page (one table of the inventory's devices, sorted by where, present
+  only when there are devices), your pushed page sets, and the pages you uploaded. With none of
+  them, there is no menu. The lists' own page opens from an icon below the lists.
+- **Pages from the menu.** In edit mode the menu always shows, with a + at its foot. The + takes
+  one HTML file and asks for its menu name, filled with the page's `<title>`. The page goes into
+  `docs/pages/`, the one set the page owns; an × beside each uploaded page removes it. Outside
+  edit mode neither the + nor the × shows. An uploaded page is trusted as a pushed one is: served
+  as written, scripts included, on Jikidō's own origin, with the edit password as the guard.
 - **Edit mode.** A toggle. Drag, add and remove panes, pick group members by checkbox, choose
-  icons, edit bookmarks, header settings and messages.
+  icons, edit bookmarks, header settings and messages, add and remove pages in the menu.
 - **New services.** Each entry can be placed in a group or dismissed. Dismissals are stored by a
   stable key, so they survive restarts. A stack with no inventory row can only be dismissed; to
   add it, add it to your inventory, and it comes back as an unplaced service.
@@ -151,7 +156,7 @@ Every source becomes one current state per subject (a service, a host, a reporte
 |---|---|---|
 | `inventory` | `services`, `hosts` or `devices`, in Jikidō's own format ([inventory](inventory.md)); any other file or field is refused | the items on the page, the checker's targets, the devices page and `@` |
 | `report` | a report document | yellow and red, report panes, generated list items |
-| `pages` | a set of static HTML pages with their paths | served read-only under `/docs/`, links intact |
+| `pages` | a set of static HTML pages with their paths; any set name but `pages`, which is the page's own | served read-only under `/docs/`, links intact |
 
 Every push is validated. A bad push is refused with a reason and the last good copy stays in use.
 Jikidō always starts from its data folder, so it works when every sender is unavailable.
@@ -174,7 +179,9 @@ data/
   reports/<name>.json  last good report per reporter, time received   — intake only
   dismissed-yellow.json  yellow lines dismissed until midnight         — the page
   lists-reset.json     when the lists last reset                      — the service
-  docs/                pushed static pages                            — intake only
+  docs/<set>/          pushed static pages, one folder per set        — intake only
+  docs/pages/          pages uploaded from the menu, and .names.json:
+                       their menu names by file name                  — the page
 ```
 
 Jikidō writes nowhere else. Secrets (edit password, push token, Komodo and Kuma keys) live in a

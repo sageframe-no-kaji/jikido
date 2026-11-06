@@ -121,3 +121,12 @@ def test_page_set_limits(client: TestClient, monkeypatch: pytest.MonkeyPatch) ->
 def test_page_set_name_checked(client: TestClient) -> None:
     archive = make_tar({"a.html": b"1"})
     assert client.post("/push/pages/Bad.Name", content=archive, headers=AUTH).status_code == 422
+
+
+def test_the_pages_set_is_the_pages_own(client: TestClient, settings: Settings) -> None:
+    # A push replaces its whole folder, so it never lands on the pages uploaded from the menu.
+    archive = make_tar({"a.html": b"1"})
+    response = client.post("/push/pages/pages", content=archive, headers=AUTH)
+    assert response.status_code == 422
+    assert "the page's own set" in response.json()["detail"]
+    assert not (settings.data_dir / "docs" / "pages").exists()

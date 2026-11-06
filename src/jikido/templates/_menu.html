@@ -1,0 +1,36 @@
+{# The corner menu. In edit mode it shows even with nothing in it, so its + can upload a page;
+   the + and the ×s show only in edit mode (page.css). #}
+{% set has_entries = has_devices or infra_pages or uploaded %}
+{% if has_entries or editable %}
+<details class="menu{% if not has_entries %} empty{% endif %}"{% if menu_open %} open{% endif %}>
+  <summary class="corner-button" aria-label="Menu" title="Menu">
+    <span class="mdi mdi-menu" aria-hidden="true"></span>
+  </summary>
+  <div class="menu-list">
+    {% if has_devices %}<ul><li><a href="/devices">Devices</a></li></ul>{% endif %}
+    {% for set_name, entries in infra_pages %}
+    <p class="menu-set">{{ set_name }}</p>
+    <ul>
+      {% for label, href in entries %}<li><a href="{{ href }}">{{ label }}</a></li>{% endfor %}
+    </ul>
+    {% endfor %}
+    {% if uploaded %}
+    <p class="menu-set">{{ uploads_set }}</p>
+    <ul class="uploaded">
+      {% for label, href, file in uploaded %}
+      <li><a href="{{ href }}">{{ label }}</a><button type="button" class="menu-remove"
+          data-remove-page="{{ file }}" data-label="{{ label }}" aria-label="Remove {{ label }}"
+          title="Remove">×</button></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if editable %}
+    <div class="menu-tools">
+      {% if menu_notice %}<p class="notice">{{ menu_notice }}</p>{% endif %}
+      <label class="menu-add" title="Add a page"><span class="mdi mdi-plus" aria-hidden="true"></span>
+        <input type="file" accept=".html,.htm,text/html" aria-label="Add a page" data-upload-page></label>
+    </div>
+    {% endif %}
+  </div>
+</details>
+{% endif %}

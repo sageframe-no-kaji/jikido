@@ -1,6 +1,6 @@
 // Edit mode: sign in once, then drag panes and items; add, rename or remove groups; add items
 // and links with a group's plus; edit an item and its icon; place or dismiss new services;
-// change the header and the messages.
+// change the header and the messages; add and remove pages in the menu.
 // Every change is one small write; the server answers with the grid redrawn.
 
 function editMode() {
@@ -320,3 +320,97 @@ document.addEventListener("submit", (event) => {
 });
 
 document.addEventListener("alpine:init", () => window.Alpine.data("editMode", editMode));
+
+// Pages from the menu, in edit mode: the + takes an HTML file and asks for its menu name,
+// filled with the page's own title; an × removes an uploaded page. Both answer with the menu.
+let pendingPage = null;
+
+async function titleOf(file) {
+  const head = (await file.slice(0, 8192).text()).match(/<title>\s*([^<]*?)\s*<\/title>/i);
+  const text = head ? new DOMParser().parseFromString(head[1], "text/html").body.textContent : "";
+  return text.trim() || file.name.replace(/\.html?$/i, "");
+}
+
+function swapMenu(html) {
+  const menu = document.querySelector(".corner .menu");
+  if (menu) menu.outerHTML = html;
+}
+
+function openPageName(name) {
+  const add = document.querySelector(".corner .menu-add");
+  if (!add) return;
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "page-name";
+  input.value = name;
+  input.setAttribute("aria-label", "Menu name of the page");
+  input.setAttribute("enterkeyhint", "done");
+  add.hidden = true;
+  add.before(input);
+  input.focus();
+  input.select();
+}
+
+function closePageName(input) {
+  pendingPage = null;
+  const add = input.parentElement.querySelector(".menu-add");
+  if (add) add.hidden = false;
+  input.remove();
+}
+
+async function uploadPage(input) {
+  const name = input.value.trim();
+  const file = pendingPage;
+  if (!name || !file) return closePageName(input);
+  input.disabled = true;
+  const query = new URLSearchParams({ file: file.name, name });
+  const response = await fetch("/edit/page?" + query, { method: "POST", body: file });
+  if (response.status === 401) return window.location.reload();
+  swapMenu(await response.text());
+  if (response.headers.get("X-Jikido-Refused")) {
+    // Refused, as for a name already taken: the field comes back with what was typed.
+    pendingPage = file;
+    openPageName(name);
+  } else {
+    pendingPage = null;
+  }
+}
+
+document.addEventListener("change", async (event) => {
+  const upload = event.target.closest(".corner input[data-upload-page]");
+  if (!upload || !upload.files.length) return;
+  pendingPage = upload.files[0];
+  upload.value = "";
+  openPageName(await titleOf(pendingPage));
+});
+
+document.addEventListener("keydown", (event) => {
+  const input = event.target;
+  if (!input.matches(".corner .page-name")) return;
+  if (event.key === "Enter") {
+    event.preventDefault();
+    uploadPage(input);
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    closePageName(input);
+  }
+});
+
+document.addEventListener("focusout", (event) => {
+  const input = event.target;
+  if (input.matches(".corner .page-name") && !input.disabled) {
+    setTimeout(() => input.isConnected && !input.disabled && closePageName(input), 0);
+  }
+});
+
+document.addEventListener("click", async (event) => {
+  const remove = event.target.closest(".corner [data-remove-page]");
+  if (!remove) return;
+  event.preventDefault();
+  if (!window.confirm(`Remove ${remove.dataset.label} from the menu?`)) return;
+  const response = await fetch("/edit/page/" + encodeURIComponent(remove.dataset.removePage), {
+    method: "DELETE",
+  });
+  if (response.status === 401) return window.location.reload();
+  swapMenu(await response.text());
+});
