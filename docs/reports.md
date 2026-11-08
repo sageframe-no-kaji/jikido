@@ -63,7 +63,7 @@ is up share one act-now line, which names each service.
 Other namespaces are accepted and appear without any launcher tile. This lets
 backup and project reporters use the contract without editing the inventory.
 Namespace names use lowercase letters, digits, hyphens and underscores and begin
-with a letter. `reporter:` is reserved for Jikidō's silence findings. Bookmarks
+with a letter. `reporter:` and `panel:` are reserved for Jikidō's silence findings. Bookmarks
 remain unwatched. Subject keys match exactly, including case.
 
 The checker and each reporter are separate current-state layers. An ok entry
@@ -111,4 +111,5 @@ the problem and action. Backup software adapts its typed status judgments to
 document. A project reporter sends one `ok` entry per project, such as `project:garden`,
 with what the project does next as its `action`. Named for a list under `lists: reporters:` in
 `page.yaml`, those actions show as read-only items in that list
-([generated items](lists.md#generated-items)).
+([generated items](lists.md#generated-items)). Lines to read rather than conditions, such as
+each project's next step with a link and a tone, go in a [panel](panels.md) instead.

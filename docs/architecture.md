@@ -4,7 +4,7 @@ How Jikidō is built, for someone deciding whether to run it or contribute to it
 what it does; this says how the parts fit.
 
 The page, editing, intake, checker, pushed reports, Jikidō's own inventory format, devices, the
-lists file, editing items from a list widget and generated items are built. The Komodo and Kuma
+lists file, editing items from a list widget, generated items and pushed panels are built. The Komodo and Kuma
 readers follow v1.0.
 
 ---
@@ -76,6 +76,7 @@ search engine.
   | List | one section of `tasks.md`: its unticked items | never; an empty list shows its heading |
   | Maintenance | every yellow subject | nothing is yellow |
   | Report | one pushed report, less what act-now and Maintenance already show | it has nothing else to say |
+  | Panel | one pushed panel: a title and lines to read, each with an optional link and tone | it has no line to show |
   | New services | inventory services not yet placed; running stacks Komodo sees that no inventory row names | nothing is waiting |
 
 - **Colour on items.** Red and yellow colour the item's name in place. Nothing moves or animates.
@@ -90,6 +91,10 @@ search engine.
   as written, scripts included, on Jikidō's own origin, with the edit password as the guard.
 - **Edit mode.** A toggle. Drag, add and remove panes, pick group members by checkbox, choose
   icons, edit bookmarks, header settings and messages, add and remove pages in the menu.
+- **Panels.** A plugin on any machine pushes a titled panel of lines; nothing from it runs
+  inside Jikidō. A line is clamped to two lines until tapped. In edit mode a line can be hidden,
+  for as long as the plugin sends it unchanged; the hidden list is the page's, in the data
+  folder. The contract and the producer's rules: [docs/panels.md](panels.md).
 - **New services.** Each entry can be placed in a group or dismissed. Dismissals are stored by a
   stable key, so they survive restarts. A stack with no inventory row can only be dismissed; to
   add it, add it to your inventory, and it comes back as an unplaced service.
@@ -162,6 +167,7 @@ Every source becomes one current state per subject (a service, a host, a reporte
 |---|---|---|
 | `inventory` | `services`, `hosts` or `devices`, in Jikidō's own format ([inventory](inventory.md)); any other file or field is refused | the items on the page, the checker's targets, the devices page and `@` |
 | `report` | a report document | yellow and red, report panes, generated list items |
+| `panel` | a panel document ([panels](panels.md)) | a panel widget; yellow when it declares an interval and misses it |
 | `pages` | a set of static HTML pages with their paths; any set name but `pages`, which is the page's own | served read-only under `/docs/`, links intact |
 
 Every push is validated. A bad push is refused with a reason and the last good copy stays in use.
@@ -183,6 +189,8 @@ data/
   inventory/           last good services.yaml, hosts.yaml and
                        devices.yaml                                   — intake only
   reports/<name>.json  last good report per reporter, time received   — intake only
+  panels/<name>.json   last good panel, time received                 — intake only
+  panels-hidden.json   panel lines hidden in edit mode                — the page
   dismissed-yellow.json  yellow lines dismissed until midnight         — the page
   lists-reset.json     when the lists last reset                      — the service
   docs/<set>/          pushed static pages, one folder per set        — intake only

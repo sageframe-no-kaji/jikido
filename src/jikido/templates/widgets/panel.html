@@ -1,0 +1,38 @@
+{# A pushed panel (docs/panels.md): its title, and its lines, each a label, the text, a note, a
+   link and a tone, the text clamped to two lines until tapped. Signed in, edit mode shows a
+   hide button on each line and the hidden lines at the foot, each with a show button. A panel
+   with nothing to show is absent, except in edit mode when it has hidden lines. #}
+{% if panel.lines or panel.hidden %}
+<section class="widget panel{% if not panel.lines %} only-hidden{% endif %}" aria-label="Panel: {{ panel.title }}" data-panel="{{ name }}">
+  <h2>{% if panel.link %}<a href="{{ panel.link }}">{{ panel.title }}</a>{% else %}{{ panel.title }}{% endif %}</h2>
+  {% if panel.lines %}
+  <ul class="lines">
+    {% for line in panel.lines %}
+    <li class="tone-{{ line.tone }}" data-key="{{ line.key }}">
+      <span class="line">
+        {%- if line.label %}<span class="label">{% if line.link %}<a href="{{ line.link }}">{{ line.label }}</a>{% else %}{{ line.label }}{% endif %}</span> {% endif -%}
+        <span class="text">{{ line.text }}</span>
+        {%- if line.link and not line.label %} <a class="go" href="{{ line.link }}" aria-label="Open {{ line.text }}"><span class="mdi mdi-arrow-top-right" aria-hidden="true"></span></a>{% endif -%}
+        {%- if line.note %} <span class="note">{{ line.note }}</span>{% endif -%}
+      </span>
+      {%- if can_edit_lists %}<button type="button" class="panel-hide"
+        hx-post="/panel/{{ name }}/hide?key={{ line.key|urlencode }}&amp;line={{ line.fingerprint }}"
+        hx-swap="none" aria-label="Hide {{ line.label or line.text }}" title="Hide"><span class="mdi mdi-eye-off-outline" aria-hidden="true"></span></button>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if panel.hidden %}
+  <details class="panel-hidden">
+    <summary>hidden ({{ panel.hidden|length }})</summary>
+    <ul>
+      {% for line in panel.hidden %}
+      <li><span class="line">{% if line.label %}<span class="label">{{ line.label }}</span> {% endif %}<span class="text">{{ line.text }}</span></span>
+        <button type="button" class="panel-show" hx-post="/panel/{{ name }}/show?key={{ line.key|urlencode }}"
+          hx-swap="none" aria-label="Show {{ line.label or line.text }}" title="Show"><span class="mdi mdi-eye-outline" aria-hidden="true"></span></button></li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>
+{% endif %}

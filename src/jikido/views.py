@@ -1,6 +1,6 @@
 """The page: the full page at `/`, its refreshed regions as partials, the devices page, the
 lists page and `tasks.md`, the dataset's icons, and the page's writes behind the edit session,
-which include the pages uploaded from the menu.
+which include the pages uploaded from the menu and the panel lines hidden in edit mode.
 
 `?q=` runs the bar's rule on the server and redirects, so a browser's address bar can use
 Jikidō as its search engine. A list widget's item actions post to `/lists/item/<action>` and
@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, ValidationError
 
-from jikido import checker, docs, icons, items, lists, messages, pagefile, session, snooze
+from jikido import checker, docs, icons, items, lists, messages, pagefile, panels, session, snooze
 from jikido.config import Settings
 from jikido.match import resolve
 from jikido.page import IMAGE_SUFFIXES, Header, Page, PageStore
@@ -200,6 +200,7 @@ def make_router(
     watch = watch or Watch()
     tasks = tasks or lists.ListsFile(settings.data_dir)
     report_store = ReportStore(settings.data_dir)
+    panel_store = panels.PanelStore(settings.data_dir)
 
     def catalog() -> tuple[items.Catalog, list[str]]:
         page, notices = store.load()
@@ -210,6 +211,8 @@ def make_router(
             page, services, lambda key, title: icons.default(key, title, files, mdi)
         )
         _, report_notices = report_store.load()
+        _, panel_notices = panel_store.load()
+        _, hidden_notices = panels.hidden(settings.data_dir)
         _, device_notices = items.load_devices(settings.data_dir)
         parsed, list_notices = tasks.load()
         if parsed is not None:  # with no file, or one that cannot be read, lists are not in use
@@ -226,6 +229,8 @@ def make_router(
             + device_notices
             + built.notices
             + report_notices
+            + panel_notices
+            + hidden_notices
             + list_notices
         )
 
@@ -235,11 +240,16 @@ def make_router(
         return items.device_entries(stored)
 
     def everything(now: datetime) -> Watch:
-        """The checker's snapshot with every saved report layered over it, nothing dismissed."""
+        """The checker's snapshot with every saved report layered over it, and the silence of
+        every panel that declares its interval, nothing dismissed."""
         saved_reports, _ = report_store.load()
+        saved_panels, _ = panel_store.load()
         current = watch.copy()
         for saved in saved_reports:
             current.publish(f"report:{saved.report.reporter}", saved.findings(now))
+        current.publish(
+            "panels", {k: v for saved in saved_panels for k, v in saved.findings(now).items()}
+        )
         return current
 
     def status(built: items.Catalog) -> dict[str, Any]:
@@ -364,9 +374,20 @@ def make_router(
         current, _ = store.load()
         parsed, _, sent = tasks.snapshot()
         found = {task_list.key: task_list for task_list in parsed.lists} if parsed else {}
-        sides = current.widgets.sides(list(found))
+        saved_panels, _ = panel_store.load()
+        sides = current.widgets.sides(list(found), [saved.panel.panel for saved in saved_panels])
         signed_in = session.signed_in(settings, request)
         saved_reports, _ = report_store.load()
+        hides, _ = panels.hidden(settings.data_dir)
+        shown_panels = {}
+        for saved in saved_panels:
+            shown, kept = panels.split(saved, hides.get(saved.panel.panel, {}))
+            shown_panels[saved.panel.panel] = {
+                "title": saved.panel.title,
+                "link": saved.panel.link,
+                "lines": shown,
+                "hidden": kept if signed_in else [],
+            }
 
         def lists_on(where: str) -> list[str]:
             return [w for w in sides[where] if w.startswith("list:") and w[5:] in found]
@@ -384,6 +405,7 @@ def make_router(
                 for key, names in current.lists.reporters.items()
                 if key in found
             },
+            "panels": shown_panels,
             "fingerprint": sent,
             "can_edit_lists": signed_in,
             "lists_editable": settings.edit_password is not None,
@@ -453,6 +475,30 @@ def make_router(
         page, _ = store.load()
         snooze.dismiss(settings.data_dir, subject, problem, now, page.header.zone)
         return Response(status_code=204, headers={"HX-Trigger": "jikido-status"})
+
+    def panel_write(request: Request, name: str, write: Callable[[panels.Saved], None]) -> Response:
+        """Hide or show one panel line from edit mode; both sides redraw."""
+        need_session(request)
+        try:
+            saved = panel_store.read(name)
+        except (OSError, ValueError) as exc:
+            raise HTTPException(404, "no such panel") from exc
+        redraw = {"HX-Trigger": "jikido-status"}
+        try:
+            write(saved)
+        except panels.StaleLineError as exc:
+            return Response(str(exc), status_code=409, headers=redraw)
+        return Response(status_code=204, headers=redraw)
+
+    @router.post("/panel/{name}/hide")
+    def hide_line(request: Request, name: str, key: str, line: str) -> Response:
+        return panel_write(
+            request, name, lambda saved: panels.hide(settings.data_dir, saved, key, line)
+        )
+
+    @router.post("/panel/{name}/show")
+    def show_line(request: Request, name: str, key: str) -> Response:
+        return panel_write(request, name, lambda _: panels.show(settings.data_dir, name, key))
 
     def lists_page(
         request: Request,

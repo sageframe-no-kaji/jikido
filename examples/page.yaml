@@ -27,6 +27,9 @@ services:
   notes: {title: Notes, url: https://notes.example.net, host: attic}
   printer: {title: Printer, url: http://printer.example.net, check: false}
 
+widgets:                        # the columns beside the grid (docs/page.md)
+  right: [panel:projects]       # a pushed panel (docs/panels.md): panels/projects.json
+
 lists:                          # the lists in tasks.md (docs/lists.md)
   reporters:                    # generated items: a pushed report's ok entries with an action
     sageframe-next: [projects]  # here, reports/projects.json pushed as the reporter projects

@@ -183,7 +183,11 @@ def widget_name(value: str) -> str:
         return value
     if value.startswith("list:") and LIST_KEY.fullmatch(value[5:]):
         return value
-    raise ValueError("widget is act-now, maintenance, reports, report:<reporter> or list:<list>")
+    if value.startswith("panel:") and REPORTER.fullmatch(value[6:]):
+        return value
+    raise ValueError(
+        "widget is act-now, maintenance, reports, report:<reporter>, list:<list> or panel:<panel>"
+    )
 
 
 Widget = Annotated[str, AfterValidator(widget_name)]
@@ -193,7 +197,7 @@ class Widgets(Strict):
     """What sits in the columns beside the grid, top to bottom. Act-now cannot be hidden: when
     neither side names it, it heads the left. Every status widget not placed goes on the left:
     act-now, then Maintenance, then the reports. Every list not placed goes on the right, in
-    the order of tasks.md."""
+    the order of tasks.md, and every pushed panel not placed after them, by name."""
 
     left: list[Widget] = []
     right: list[Widget] = []
@@ -208,8 +212,9 @@ class Widgets(Strict):
             raise ValueError("place reports or individual report widgets, not both")
         return self
 
-    def sides(self, lists: Sequence[str] = ()) -> dict[str, list[str]]:
-        """Each side's widgets, top to bottom, given the keys of the lists in tasks.md."""
+    def sides(self, lists: Sequence[str] = (), panels: Sequence[str] = ()) -> dict[str, list[str]]:
+        """Each side's widgets, top to bottom, given the keys of the lists in tasks.md and the
+        names of the pushed panels."""
         left: list[str] = list(self.left)
         right: list[str] = list(self.right)
         if "act-now" not in self.left + self.right:
@@ -219,6 +224,11 @@ class Widgets(Strict):
         if not any(widget == "reports" or widget.startswith("report:") for widget in left + right):
             left.append("reports")
         right += [f"list:{key}" for key in lists if f"list:{key}" not in self.left + self.right]
+        right += [
+            f"panel:{name}"
+            for name in sorted(panels)
+            if f"panel:{name}" not in self.left + self.right
+        ]
         return {"left": left, "right": right}
 
 

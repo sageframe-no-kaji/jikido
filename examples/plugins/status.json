@@ -1,0 +1,37 @@
+{
+  "projects": [
+    {
+      "id": "garden",
+      "name": "Garden",
+      "stage": "dev",
+      "as_of": "2026-11-07",
+      "next": "**Plan the spring beds**, then order the seed.\n\n- the rest of the year's plan\n- compost",
+      "holdup": null
+    },
+    {
+      "id": "shed",
+      "name": "Shed",
+      "stage": "kamae",
+      "as_of": "2026-09-30",
+      "next": "unset — practitioner to point",
+      "holdup": null
+    },
+    {
+      "id": "pond",
+      "name": "Pond",
+      "stage": "beta",
+      "as_of": "2026-10-12",
+      "stale": true,
+      "next": "Fit the new pump and test the filter",
+      "holdup": "waiting on the pump's delivery"
+    },
+    {
+      "id": "orchard",
+      "name": "Orchard",
+      "stage": "production",
+      "as_of": "2026-11-06",
+      "next": "Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go. Walk the **spring beds** and mark where the `tomatoes` go.",
+      "holdup": null
+    }
+  ]
+}

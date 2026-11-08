@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from jikido.config import Settings
 from jikido.docs import UPLOADS
 from jikido.inventory import InventoryError, entry_count, validate
+from jikido.panels import MAX_PANEL_BYTES, Panel, PanelStore
 from jikido.reports import MAX_REPORT_BYTES, Report, ReportStore
 from jikido.storage import PagesError, store_pages, write_atomic
 
@@ -56,23 +57,41 @@ def make_router(settings: Settings) -> APIRouter:
         write_atomic(settings.data_dir / "inventory" / f"{name}.yaml", body)
         return {"stored": f"{name}.yaml", "entries": entry_count(model)}
 
+    def refused(exc: ValidationError) -> HTTPException:
+        problems = "; ".join(
+            f"{'.'.join(str(part) for part in err['loc'])}: {err['msg']}" for err in exc.errors()
+        )
+        return HTTPException(422, problems)
+
     @router.post("/report/{name}")
     async def push_report(name: str, request: Request) -> dict[str, object]:
         body = await read_body(request, MAX_REPORT_BYTES)
         try:
             report = Report.model_validate_json(body)
         except ValidationError as exc:
-            problems = "; ".join(
-                f"{'.'.join(str(part) for part in err['loc'])}: {err['msg']}"
-                for err in exc.errors()
-            )
-            raise HTTPException(422, problems) from exc
+            raise refused(exc) from exc
         if name != report.reporter:
             raise HTTPException(422, "reporter must match the name in the push URL")
         saved = ReportStore(settings.data_dir).save(report, datetime.now(UTC))
         return {
             "stored": f"{name}.json",
             "entries": len(report.entries),
+            "received": saved.received.isoformat(),
+        }
+
+    @router.post("/panel/{name}")
+    async def push_panel(name: str, request: Request) -> dict[str, object]:
+        body = await read_body(request, MAX_PANEL_BYTES)
+        try:
+            panel = Panel.model_validate_json(body)
+        except ValidationError as exc:
+            raise refused(exc) from exc
+        if name != panel.panel:
+            raise HTTPException(422, "panel must match the name in the push URL")
+        saved = PanelStore(settings.data_dir).save(panel, datetime.now(UTC))
+        return {
+            "stored": f"{name}.json",
+            "lines": len(panel.lines),
             "received": saved.received.isoformat(),
         }
 

@@ -15,6 +15,19 @@ NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 MAX_REPORT_BYTES = 1024 * 1024
 
 
+def web_link(value: str | None) -> str | None:
+    """An absolute http or https URL with no whitespace, or nothing."""
+    if value is not None:
+        try:
+            parsed = urlsplit(value)
+            valid = parsed.scheme in {"http", "https"} and parsed.hostname
+        except ValueError as exc:
+            raise ValueError("link must be an absolute http or https URL") from exc
+        if not valid or any(char.isspace() for char in value):
+            raise ValueError("link must be an absolute http or https URL")
+    return value
+
+
 class Entry(BaseModel):
     """One subject's current condition; non-ok entries name a problem and an action."""
 
@@ -36,22 +49,14 @@ class Entry(BaseModel):
             or any(ord(char) < 32 or ord(char) == 127 for char in value)
         ):
             raise ValueError("subject is a namespace and key, such as host:box or backup:home")
-        if namespace == "reporter":
-            raise ValueError("reporter subjects are reserved for silence detection")
+        if namespace in {"reporter", "panel"}:
+            raise ValueError(f"{namespace} subjects are reserved for silence detection")
         return value
 
     @field_validator("link")
     @classmethod
     def web_link(cls, value: str | None) -> str | None:
-        if value is not None:
-            try:
-                parsed = urlsplit(value)
-                valid = parsed.scheme in {"http", "https"} and parsed.hostname
-            except ValueError as exc:
-                raise ValueError("link must be an absolute http or https URL") from exc
-            if not valid or any(char.isspace() for char in value):
-                raise ValueError("link must be an absolute http or https URL")
-        return value
+        return web_link(value)
 
     @model_validator(mode="after")
     def explains_problem(self) -> "Entry":

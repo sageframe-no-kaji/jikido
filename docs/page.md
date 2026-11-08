@@ -39,7 +39,8 @@ columns:                        # the grid: a list of columns, each a list of pa
 widgets:                        # the columns beside the grid, top to bottom
   left: [act-now, maintenance, reports]  # the defaults: every status widget on the left
   right: []                     # reports may be report:<reporter> for an individual report
-                                # every list in tasks.md goes on the right unless placed here
+                                # every list in tasks.md goes on the right unless placed here,
+                                # then every pushed panel: panel:<panel>
 
 lists:                          # the lists in tasks.md (lists.md)
   reset: "04:00"                # when the daily reset runs, on the header's clock (the default)
@@ -180,6 +181,7 @@ between the header and the grid and the right's below the grid.
 | `reports` | one widget per report, with what it says that act-now and Maintenance do not already show | it has nothing else to say |
 | `report:<reporter>` | just the named reporter, the same way | that report has nothing else to say |
 | `list:<list>` | one list from [`tasks.md`](lists.md): its heading, unticked items and [generated items](lists.md#generated-items) | never; an empty list shows its heading |
+| `panel:<panel>` | one [pushed panel](panels.md): its title and lines | it has no line to show, or has never been pushed |
 
 Act-now cannot be hidden: when neither side names it, it heads the left. A widget named twice is
 refused. Maintenance defaults to the left unless placed elsewhere. When no report widget is
@@ -190,7 +192,8 @@ so a report is not shown twice.
 
 A list's key is its heading in lower case with its words joined by `-`: `## Sageframe next` is
 `list:sageframe-next`. Every list not named goes on the right, below what is placed there, in
-the order of `tasks.md`. A list named here that the file does not have shows nothing.
+the order of `tasks.md`. A list named here that the file does not have shows nothing. Every
+pushed panel not named follows the lists on the right, in order of name.
 
 [Pushed reports](reports.md) also colour service and host names when the checker is off.
 A host warning is the host's own Maintenance line and leaves its services' dots grey; a host

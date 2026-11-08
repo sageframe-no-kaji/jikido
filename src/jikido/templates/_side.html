@@ -6,6 +6,8 @@
   {% elif widget.startswith("list:") %}
     {% with tasklist = lists.get(widget[5:]) %}{% if tasklist %}{% include "widgets/list.html" %}{% endif %}{% endwith %}
     {% if list_tools and widget == last_list %}{% include "widgets/_list_tools.html" %}{% endif %}
+  {% elif widget.startswith("panel:") %}
+    {% with name = widget[6:], panel = panels.get(widget[6:]) %}{% if panel %}{% include "widgets/panel.html" %}{% endif %}{% endwith %}
   {% else %}
     {% include "widgets/" ~ widget ~ ".html" %}
   {% endif %}

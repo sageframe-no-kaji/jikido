@@ -414,6 +414,34 @@ body.editing .menu-tools { display: flex; flex-wrap: wrap; align-items: center; 
   overflow: hidden; overflow-wrap: anywhere;
 }
 
+/* Panels: pushed lines to read, each clamped to two lines until it is tapped. A tone colours
+   its own line only. Hiding shows only in edit mode. */
+.widget.panel li { display: flex; align-items: flex-start; gap: 0.3rem; }
+.widget.panel .line {
+  flex: 1; min-width: 0; cursor: pointer;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden;
+}
+.widget.panel li.open .line { display: block; -webkit-line-clamp: unset; line-clamp: none; }
+.widget.panel .label { font-weight: 700; }
+.widget.panel .note { color: var(--accent); font-size: 0.85rem; }
+.widget.panel .go { text-decoration: none; color: var(--accent); }
+.widget.panel .tone-quiet { color: var(--accent); }
+.widget.panel .tone-quiet .label { font-weight: 500; }
+.widget.panel .tone-strong .text { font-weight: 500; }
+.widget.panel .panel-hide, .widget.panel .panel-show {
+  flex: none; padding: 0 0.3rem; font: inherit; line-height: 1.3; color: var(--accent);
+  background: none; border: 0; border-radius: 3px; cursor: pointer;
+}
+.widget.panel .panel-hide:hover, .widget.panel .panel-show:hover { color: var(--ink); background: var(--rule); }
+.widget.panel .panel-hide:focus-visible, .widget.panel .panel-show:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.widget.panel .panel-hide, .widget.panel .panel-hidden, .widget.panel.only-hidden { display: none; }
+body.editing .widget.panel .panel-hide { display: inline-block; }
+body.editing .widget.panel .panel-hidden, body.editing .widget.panel.only-hidden { display: block; }
+.widget.panel .panel-hidden { margin-top: 0.6rem; font-size: 0.85rem; color: var(--accent); }
+.widget.panel .panel-hidden summary { cursor: pointer; }
+.widget.panel .panel-hidden ul { margin-top: 0.4rem; gap: 0.3rem; }
+
 /* The lists page: the whole of tasks.md in one text box */
 .lists-page h1 { margin: 0.5rem 0 1.25rem; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; color: var(--accent); }
 .lists-page .back { font-size: 0.9rem; color: var(--accent); }
