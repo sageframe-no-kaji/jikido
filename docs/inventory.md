@@ -54,6 +54,7 @@ A field joins the format in the release that first acts on it.
 | `launcher` | no, default `true` | `false` to keep it out of the bar and the New pane |
 
 A service on a host that is down turns red with it, and act-now shows one line for the host.
+Two or more services on one host that is up, failing with the same problem, share one line too.
 A service with no `name` is watched through its host alone.
 
 ## `hosts`

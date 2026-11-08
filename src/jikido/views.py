@@ -275,18 +275,23 @@ def make_router(
             at = line.since.astimezone(zone)
             return f"{at:%H:%M}" if at.date() == today else f"{at.day} {at:%b} {at:%H:%M}"
 
-        shown = {(line.title, line.problem) for line in picture.act_now + picture.maintenance}
+        shown = {
+            (said.title, said.problem)
+            for line in picture.act_now + picture.maintenance
+            for said in (line, *line.members)
+        }
         report_widgets = {}
         for saved in saved_reports:
             # A report pane shows what its source knows that act-now and Maintenance do not
-            # already show, including resources with no launcher tile.
+            # already show, including resources with no launcher tile. A shared problem's line
+            # is already shown when every service it stands for is.
             lines = Watch()
             lines.publish("report", saved.findings(now))
             own = lines.quiet(dismissed).picture(covered)
             entries = [
                 line
                 for line in own.act_now + own.maintenance
-                if (line.title, line.problem) not in shown
+                if any((said.title, said.problem) not in shown for said in line.members or (line,))
             ]
             if entries:
                 report_widgets[saved.report.reporter] = {

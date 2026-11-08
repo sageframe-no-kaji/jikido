@@ -213,6 +213,48 @@ def test_host_warning_stays_on_the_host_and_clears(client: TestClient, settings:
     assert 'aria-label="Maintenance"' not in client.get("/").text
 
 
+def test_a_report_repeats_no_member_of_a_shared_problem(
+    client: TestClient, settings: Settings
+) -> None:
+    settings.data_dir.mkdir()
+    (settings.data_dir / "page.yaml").write_text(
+        "services:\n"
+        + "".join(
+            f"  {key}: {{title: {key.upper()}, url: https://{key}.example.com, host: box}}\n"
+            for key in "abc"
+        )
+        + "columns:\n- - group: Work\n    items: [a, b, c]\n"
+    )
+    now = datetime.now(UTC)
+    client.app.state.watch.publish(  # type: ignore[attr-defined]  # Starlette types .app as ASGIApp
+        "checker", {service(key): Finding("fail", "answered 530", now) for key in "abc"}
+    )
+    left = client.get("/partials/side/left").text
+    assert "3 services answered 530" in left and "A, B, C" in left
+    store = ReportStore(settings.data_dir)
+    for keys in ("a", "ab"):
+        entries = [
+            {
+                "subject": f"service:{key}",
+                "state": "fail",
+                "problem": "answered 530",
+                "action": "look",
+            }
+            for key in keys
+        ]
+        store.save(report(entries=entries), now)
+        assert "Host health" not in client.get("/partials/side/left").text, keys
+    store.save(
+        report(
+            entries=[
+                {"subject": "service:a", "state": "fail", "problem": "paper jam", "action": "look"}
+            ]
+        ),
+        now,
+    )
+    assert "Host health" in client.get("/partials/side/left").text
+
+
 def test_arbitrary_subjects_staleness_escaping_and_widget_placement(settings: Settings) -> None:
     store = ReportStore(settings.data_dir)
     saved = store.save(

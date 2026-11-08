@@ -3,7 +3,8 @@
 A source publishes its whole set of findings each time it looks, replacing the last; nothing
 here depends on having seen an event. A subject is `service:<key>` or `host:<name>`, and the
 picture takes the worst state any source gives it. A host that fails turns everything on it red;
-a host's warning stays on the host's own line.
+a host's warning stays on the host's own line. Red services on a host that is up, failing with
+the same problem, share one line.
 """
 
 from collections.abc import Collection, Mapping
@@ -37,7 +38,7 @@ class Watched:
 @dataclass(frozen=True)
 class Line:
     """One line in act-now, Maintenance or a report widget; subject and state let a yellow
-    line be dismissed."""
+    line be dismissed. A shared problem's line holds the lines it stands for."""
 
     title: str
     problem: str
@@ -46,6 +47,7 @@ class Line:
     link: str | None = None
     subject: str = ""
     state: State = "fail"
+    members: tuple["Line", ...] = ()
 
 
 @dataclass(frozen=True)
@@ -121,12 +123,14 @@ class Watch:
     def picture(self, watched: Mapping[str, Watched]) -> Picture:
         """Each watched item's state, and act-now: one line per red item, except that a host
         that is down takes one line for itself and turns everything on it red. A host's
-        warning is its own Maintenance line and leaves its services' states alone."""
+        warning is its own Maintenance line and leaves its services' states alone. Two or more
+        red services on one host that is up, with the same problem text, share one line."""
         down = self.failing_hosts()
         states: dict[str, State] = {}
         red: list[Line] = []
         yellow: list[Line] = []
         on_host: dict[str, int] = {}
+        shared: dict[tuple[str, str], list[Line]] = {}
         for key, item in watched.items():
             if item.host is not None:
                 on_host[item.host] = on_host.get(item.host, 0) + 1
@@ -157,7 +161,29 @@ class Watch:
                 subject,
                 finding.state,
             )
-            (red if finding.state == "fail" else yellow).append(line)
+            if finding.state != "fail":
+                yellow.append(line)
+            elif subject_item and subject_item.host is not None and namespace == "service":
+                shared.setdefault((subject_item.host, finding.problem), []).append(line)
+            else:
+                red.append(line)
+        for (name, problem), lines in shared.items():
+            red += [grouped(name, problem, lines)] if len(lines) > 1 else lines
         for lines in (red, yellow):
             lines.sort(key=lambda line: (line.since, line.title.lower()))
         return Picture(states, red, yellow)
+
+
+def grouped(name: str, problem: str, lines: list[Line]) -> Line:
+    """One line for services on one host failing the same way: the host, the count and the
+    problem, since the earliest, and every member by title. Members' notes and links differ,
+    so the line carries none."""
+    members = tuple(sorted(lines, key=lambda line: line.title.lower()))
+    return Line(
+        name,
+        f"{len(members)} services {problem}",
+        min(line.since for line in members),
+        ", ".join(line.title for line in members),
+        subject=host(name),
+        members=members,
+    )

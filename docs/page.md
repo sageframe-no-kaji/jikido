@@ -159,7 +159,9 @@ carries a small grey dot. When it is down the dot and the name turn red, in plac
 *act-now* box says what is wrong, since when, and where to look: the item's
 `notes:` entry if it has one (set it in edit mode with the item's pencil), else its host and
 container. When a host is down, everything on it turns red and act-now shows one line for the
-host. An item nothing watches, such as a bookmark, has no dot. Nothing is ever green.
+host. When a host is up and two or more of its services fail with the same problem, act-now
+shows one line for them, naming the host, the count, the problem and each service; a note is
+not shown there, only when the service fails alone. An item nothing watches, such as a bookmark, has no dot. Nothing is ever green.
 
 The page cannot report the machine it runs on or the proxy in front of it: if either is down,
 the page does not load.

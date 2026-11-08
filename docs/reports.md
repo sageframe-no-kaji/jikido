@@ -57,7 +57,8 @@ a warning is the host's own Maintenance line and leaves its services alone; a
 failure colours them red and collapses them into one act-now line for the host. Use a host failure only for a host that
 is unavailable. A failed check of one component belongs to a separate subject,
 such as `health:box/kernel` or `backup:home`, so it does not claim all services
-on that host are down.
+on that host are down. Two or more `service:` failures with the same problem on one host that
+is up share one act-now line, which names each service.
 
 Other namespaces are accepted and appear without any launcher tile. This lets
 backup and project reporters use the contract without editing the inventory.

@@ -145,7 +145,12 @@ Every source becomes one current state per subject (a service, a host, a reporte
 - **Host down.** Every service on an unreachable host turns red in place; act-now shows one line
   for the host. A host's warning, such as a pending reboot, stays on the host's own line in
   Maintenance; its services keep their grey dots.
-- **Said once.** A report pane leaves out what act-now and Maintenance already show.
+- **A shared problem.** When a host is up and two or more of its services fail with the same
+  problem, such as a tunnel answering 530 for all of them, act-now shows one line: the host, the
+  count and the problem, and every service by name. Each service stays red in place. A different
+  problem keeps its own line. Yellow is not grouped.
+- **Said once.** A report pane leaves out what act-now and Maintenance already show, including a
+  service already named in a shared problem's line.
 - **Dismissing yellow.** An × on a yellow line hides it until midnight, by subject and problem.
   Red cannot be dismissed.
 
