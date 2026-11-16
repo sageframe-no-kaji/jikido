@@ -107,15 +107,22 @@ producer's:
 
 - **Plain text.** Remove markdown marks (`**`, `__`, backticks, a leading `- ` or `#`); send words.
 - **Cut, do not overflow.** Send at most 2,000 characters of `text`. Cut longer text at the last
-  word before the limit and end it with `…`. The page clamps to two lines, so the start of the
-  text is what is read; put the point first.
-- **One line per thing,** keyed by something that does not change, such as a project's id, so a
-  hide stays with it.
+  word before the limit and end it with `…`.
+- **Put the point first.** The page clamps a line to two lines, so the start of the text is what
+  is read. For a project, that is its next step in one sentence, as `Next: …`.
+- **Then say what happened last,** in one sentence, as `Last: …`, when the source records it.
+- **Lead with a hold only when there is one.** When a thing cannot move until something else
+  happens, start its line with `Blocked: …` and send it in the `strong` tone. Open to-dos are not
+  holds. Leave them to the page the line links to; on the line they push the next step out of
+  view.
 - **Say when there is nothing to say.** A thing with nothing set sends `no next step set` in the
   `quiet` tone rather than an empty line.
 - **Say when it is old.** A line whose source is out of date keeps its text, takes the `quiet`
-  tone, and says how old in its `note`, such as `as of 12 Oct`.
-- **What holds it up** follows the text, as `Held: …`.
+  tone, and says how old in its `note`, such as `as of 12 Oct`. A blocked line keeps `strong`.
+- **One line per thing,** keyed by something that does not change, such as a project's id, so a
+  hide stays with it.
+- **Send the lines in reading order.** The panel shows them in the order sent. For projects, the
+  most recently active comes first.
 - **Send everything every time.** A key left out is gone from the panel.
 - **Declare `expected_every`** if a quiet plugin is a thing to fix; leave it out for a plugin
   that pushes only when something changes.

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """An example panel plugin: a status file of projects becomes the panel `projects`.
 
-It follows the producer's rules in docs/panels.md: plain text, cut at 2,000 characters on a
-word, one line per project keyed by its id, `no next step set` and the quiet tone for a project
-with none, the quiet tone and an `as of` note for one out of date, and what holds it up after
-the text. Standard library only.
+It follows the producer's rules in docs/panels.md. Each project is one line keyed by its id: what
+is next, then what happened last, each in one sentence of plain text, cut at 2,000 characters on
+a word. A blocked project leads with its hold in the strong tone; open to-dos stay off the line.
+A project with nothing next says `no next step set`, and one out of date gets the quiet tone and
+an `as of` note. The most recently updated project comes first. Standard library only.
 
     python3 projects.py status.json --dry-run     # print the panel
     JIKIDO_URL=https://start.example.com JIKIDO_PUSH_TOKEN=... python3 projects.py status.json
@@ -21,6 +22,7 @@ from typing import Any
 LIMIT = 2000
 LEADS = re.compile(r"^\s*(?:[-*+]|#+)\s+", re.MULTILINE)
 MARKS = re.compile(r"\*\*|__|`")
+SENTENCE = re.compile(r".+?[.!?…](?=\s|$)")
 
 
 def plain(text: str | None) -> str:
@@ -28,6 +30,14 @@ def plain(text: str | None) -> str:
     paragraphs = [part for part in re.split(r"\n\s*\n", text or "") if part.strip()]
     first = paragraphs[0] if paragraphs else ""
     return " ".join(MARKS.sub("", LEADS.sub("", first)).split())
+
+
+def sentence(text: str | None) -> str:
+    """The first sentence of the first paragraph, ended with a full stop."""
+    words = plain(text)
+    found = SENTENCE.match(words)
+    first = found.group(0) if found else words
+    return first if not first or first[-1] in ".!?…" else first + "."
 
 
 def cut(text: str, limit: int = LIMIT) -> str:
@@ -39,38 +49,55 @@ def cut(text: str, limit: int = LIMIT) -> str:
     return (head[:space] if space > 0 else head).rstrip() + "…"
 
 
-def as_of(value: str) -> str:
-    """`2026-10-12` as `as of 12 Oct`."""
+def short_date(value: str) -> str:
+    """`2026-10-12` as `12 Oct`."""
     day = date.fromisoformat(value[:10])
-    return f"as of {day.day} {day:%b}"
+    return f"{day.day} {day:%b}"
+
+
+def held(holdup: str | None) -> str:
+    """The hold's first sentence, led by `Blocked`: `BLOCKED: x` reads `Blocked: x`."""
+    reason = sentence(holdup)
+    if reason.startswith("BLOCKED"):
+        return "Blocked" + reason.removeprefix("BLOCKED")
+    return f"Blocked: {reason or 'no reason given.'}"
 
 
 def line(project: dict[str, Any]) -> dict[str, str]:
     """One project as one panel line."""
-    step = plain(project.get("next"))
+    step = sentence(project.get("next"))
     unset = not step or step.lower().startswith("unset")
-    text = "no next step set" if unset else step
-    held = plain(project.get("holdup"))
-    if held:
-        text = f"{text if text[-1] in '.!?…' else text + '.'} Held: {held}"
+    parts = ["no next step set." if unset else f"Next: {step}"]
+    if project.get("blocked"):
+        parts.insert(0, held(project.get("holdup")))
+    if last := sentence(project.get("last")):
+        parts.append(f"Last: {last}")
+    text = " ".join(parts)
+    if unset and len(parts) == 1:
+        text = text.rstrip(".")
     notes = [project["stage"]] if project.get("stage") else []
+    if project.get("updated"):
+        notes.append(f"updated {short_date(project['updated'])}")
     if project.get("stale") and project.get("as_of"):
-        notes.append(as_of(project["as_of"]))
+        notes.append(f"as of {short_date(project['as_of'])}")
     found = {"key": project["id"], "label": project.get("name") or project["id"], "text": cut(text)}
     if notes:
         found["note"] = " · ".join(notes)
-    if unset or project.get("stale"):
+    if project.get("blocked"):
+        found["tone"] = "strong"
+    elif unset or project.get("stale"):
         found["tone"] = "quiet"
     return found
 
 
 def panel(status: dict[str, Any]) -> dict[str, Any]:
-    """The push document for the whole status file."""
+    """The push document for the whole status file, the most recently updated project first."""
+    ordered = sorted(status["projects"], key=lambda project: project.get("updated") or "")
     return {
         "panel": "projects",
         "title": "Projects",
         "expected_every": 3600,
-        "lines": [line(project) for project in status["projects"]],
+        "lines": [line(project) for project in reversed(ordered)],
     }
 
 

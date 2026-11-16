@@ -444,16 +444,65 @@ def test_the_example_plugin_follows_the_producer_rules() -> None:
     assert made == json.loads((EXAMPLES / "panels" / "projects.json").read_text())
     panel = Panel.model_validate(made)
     by_key = {found.key: found for found in panel.lines}
-    assert by_key["garden"].text == "Plan the spring beds, then order the seed."
+    # The most recently updated first.
+    assert [found.key for found in panel.lines] == ["garden", "orchard", "pond", "shed"]
+    # What is next, then what happened last, a sentence each; open to-dos stay off the line.
+    garden = by_key["garden"]
+    assert garden.text == (
+        "Next: Plan the spring beds, then order the seed. "
+        "Last: Turned the compost and cleared the north bed."
+    )
+    assert (garden.tone, garden.note) == ("plain", "dev · updated 7 Nov")
     assert (by_key["shed"].text, by_key["shed"].tone) == ("no next step set", "quiet")
-    assert by_key["pond"].tone == "quiet" and by_key["pond"].note == "beta · as of 12 Oct"
-    assert by_key["pond"].text.endswith(". Held: waiting on the pump's delivery")
+    # A hold leads and is strong, even when the line is out of date.
+    pond = by_key["pond"]
+    assert pond.text == (
+        "Blocked: waiting on the pump's delivery. Next: Fit the new pump and test the filter. "
+        "Last: Drained the pond and lifted the old pump."
+    )
+    assert (pond.tone, pond.note) == ("strong", "beta · updated 1 Nov · as of 12 Oct")
     long = by_key["orchard"].text
-    assert len(long) <= 2000 and long.endswith("where…") and "**" not in long
+    assert len(long) <= 2000 and long.endswith("where the…") and "**" not in long
     assert projects.cut("word " * 3, 7) == "word…"
     assert projects.cut("abcdefghij", 5) == "abcd…"
     assert projects.plain("# Head\n- one `two`") == "Head one two"
-    assert projects.line({"id": "x", "next": "Go!", "holdup": "rain"})["text"] == "Go! Held: rain"
+    assert projects.sentence("Go now. Then rest.") == "Go now."
+    assert projects.sentence("Go!") == "Go!" and projects.sentence(None) == ""
+    assert projects.sentence("go") == "go."
+
+
+@pytest.mark.parametrize(
+    ("project", "text", "tone"),
+    [
+        ({"next": "Go!", "holdup": "Open: rain"}, "Next: Go!", None),
+        (
+            {"next": "Go!", "holdup": "BLOCKED: rain", "blocked": True},
+            "Blocked: rain. Next: Go!",
+            "strong",
+        ),
+        (
+            {"next": "Go", "holdup": "BLOCKED on rain", "blocked": True},
+            "Blocked on rain. Next: Go.",
+            "strong",
+        ),
+        (
+            {"next": "Go", "holdup": "the rain", "blocked": True},
+            "Blocked: the rain. Next: Go.",
+            "strong",
+        ),
+        (
+            {"next": "Go", "holdup": None, "blocked": True},
+            "Blocked: no reason given. Next: Go.",
+            "strong",
+        ),
+        ({"next": None, "last": "Dug."}, "no next step set. Last: Dug.", "quiet"),
+    ],
+)
+def test_the_example_plugin_leads_with_a_hold_only(
+    project: dict[str, Any], text: str, tone: str | None
+) -> None:
+    found = plugin().line({"id": "x", **project})
+    assert (found["text"], found.get("tone")) == (text, tone)
 
 
 def test_the_example_plugin_runs(
@@ -500,5 +549,5 @@ def test_the_example_dataset_shows_its_panel(settings: Settings) -> None:
     push(client, body)
     html = client.get("/").text
     assert '<p class="notice">' not in html
-    assert shown_keys(panel_html(html)) == ["garden", "shed", "pond", "orchard"]
+    assert shown_keys(panel_html(html)) == ["garden", "orchard", "pond", "shed"]
     assert sys.modules.get("projects_plugin") is None

@@ -6,28 +6,28 @@
     {
       "key": "garden",
       "label": "Garden",
-      "text": "Plan the spring beds, then order the seed.",
-      "note": "dev"
+      "text": "Next: Plan the spring beds, then order the seed. Last: Turned the compost and cleared the north bed.",
+      "note": "dev · updated 7 Nov"
+    },
+    {
+      "key": "orchard",
+      "label": "Orchard",
+      "text": "Next: Walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the tomatoes go, walk the spring beds, mark where the…",
+      "note": "production · updated 6 Nov"
+    },
+    {
+      "key": "pond",
+      "label": "Pond",
+      "text": "Blocked: waiting on the pump's delivery. Next: Fit the new pump and test the filter. Last: Drained the pond and lifted the old pump.",
+      "note": "beta · updated 1 Nov · as of 12 Oct",
+      "tone": "strong"
     },
     {
       "key": "shed",
       "label": "Shed",
       "text": "no next step set",
-      "note": "kamae",
+      "note": "kamae · updated 30 Sep",
       "tone": "quiet"
-    },
-    {
-      "key": "pond",
-      "label": "Pond",
-      "text": "Fit the new pump and test the filter. Held: waiting on the pump's delivery",
-      "note": "beta · as of 12 Oct",
-      "tone": "quiet"
-    },
-    {
-      "key": "orchard",
-      "label": "Orchard",
-      "text": "Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where the tomatoes go. Walk the spring beds and mark where…",
-      "note": "production"
     }
   ]
 }
