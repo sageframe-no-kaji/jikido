@@ -1,0 +1,91 @@
+# A start page with bookmarks only. Add your own services under "services"
+# and put their keys in a group below to see their status beside the links.
+header:
+  name: Ada
+  timezone: Europe/London
+
+columns:
+  - - group: Daily
+      items: [mail, calendar, drive, maps]
+    - group: Reading
+      items: [library, gutenberg, archive, standard]
+  - - group: Workshop
+      items: [github, codepen, docker, python]
+    - group: Design
+      items: [figma, fonts, icons, color]
+  - - group: Reference
+      items: [wikipedia, dictionary, mdn, stack]
+    - group: Science
+      items: [nasa, arxiv, nature, earth]
+  - - group: Homelab
+      items: [assistant, immich, jellyfin, nextcloud]
+    - group: Listen
+      items: [bandcamp, radio, music, soundcloud]
+
+bookmarks:
+  mail: {title: Mail, url: https://mail.google.com/}
+  calendar: {title: Calendar, url: https://calendar.google.com/}
+  drive: {title: Drive, url: https://drive.google.com/}
+  maps: {title: OpenStreetMap, url: https://www.openstreetmap.org/}
+  library: {title: Open Library, url: https://openlibrary.org/}
+  gutenberg: {title: Project Gutenberg, url: https://www.gutenberg.org/}
+  archive: {title: Internet Archive, url: https://archive.org/}
+  standard: {title: Standard Ebooks, url: https://standardebooks.org/}
+  github: {title: GitHub, url: https://github.com/}
+  codepen: {title: CodePen, url: https://codepen.io/}
+  docker: {title: Docker Hub, url: https://hub.docker.com/}
+  python: {title: Python, url: https://docs.python.org/3/}
+  figma: {title: Figma, url: https://www.figma.com/}
+  fonts: {title: Google Fonts, url: https://fonts.google.com/}
+  icons: {title: Material Icons, url: https://pictogrammers.com/library/mdi/}
+  color: {title: Adobe Color, url: https://color.adobe.com/}
+  wikipedia: {title: Wikipedia, url: https://www.wikipedia.org/}
+  dictionary: {title: Wiktionary, url: https://www.wiktionary.org/}
+  mdn: {title: MDN Web Docs, url: https://developer.mozilla.org/}
+  stack: {title: Stack Overflow, url: https://stackoverflow.com/}
+  nasa: {title: NASA, url: https://www.nasa.gov/}
+  arxiv: {title: arXiv, url: https://arxiv.org/}
+  nature: {title: Nature, url: https://www.nature.com/}
+  earth: {title: Earth Observatory, url: https://earthobservatory.nasa.gov/}
+  assistant: {title: Home Assistant, url: https://www.home-assistant.io/}
+  immich: {title: Immich, url: https://immich.app/}
+  jellyfin: {title: Jellyfin, url: https://jellyfin.org/}
+  nextcloud: {title: Nextcloud, url: https://nextcloud.com/}
+  bandcamp: {title: Bandcamp, url: https://bandcamp.com/}
+  radio: {title: Radio Garden, url: https://radio.garden/}
+  music: {title: MusicBrainz, url: https://musicbrainz.org/}
+  soundcloud: {title: SoundCloud, url: https://soundcloud.com/}
+
+icons:
+  mail: email-outline
+  calendar: calendar-month
+  drive: google-drive
+  maps: map-outline
+  library: library
+  gutenberg: book-open-page-variant
+  archive: bank
+  standard: book-outline
+  github: github
+  codepen: codepen
+  docker: docker
+  python: language-python
+  figma: draw
+  fonts: format-font
+  icons: shape
+  color: palette
+  wikipedia: wikipedia
+  dictionary: book-alphabet
+  mdn: xml
+  stack: stack-overflow
+  nasa: rocket-launch
+  arxiv: file-document-outline
+  nature: leaf
+  earth: earth
+  assistant: home-assistant
+  immich: image-multiple
+  jellyfin: movie-open
+  nextcloud: cloud-outline
+  bandcamp: album
+  radio: radio
+  music: music-note
+  soundcloud: soundcloud

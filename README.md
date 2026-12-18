@@ -4,117 +4,248 @@ Jikidō is a self-hosted browser start page for a homelab. Type a few letters an
 Return to open a bookmark or service. Keep checklists beside your links. When a service
 stops answering, the page shows what failed, when it started and where to look.
 
-One container runs the application. A folder on your host holds the configuration,
-lists and other data. You can start with a single YAML file and add an inventory,
-reports, custom panels or go2rtc cameras later.
+You open the browser to check your mail. Beside the Mail link, you see that the
+overnight photo backup failed because the drive went offline. When the backup job
+reports success, the alert disappears.
 
-## Installation
+![Jikidō with a photo backup alert on the left, eight groups of links in the center, and two checklists and a Projects panel on the right](docs/dashboard.png)
 
-Use a Docker host on a trusted LAN or VPN with Git and Docker Compose installed.
-**Keep the dashboard private.** The supplied Compose file publishes port 8000 on
-all host interfaces. Restrict access to that port before starting the container.
-Anyone who can reach the page can read lists, service details and camera settings.
-The password protects editing. For access across a network, use HTTPS through a
-private reverse proxy and restrict direct access to the container port.
+*The [starter files](examples/start/) give you Ada’s links and lists. The screenshot
+also shows a fictional backup report and a Projects panel sent by external programs.*
 
-### Start with the example
+One Docker container serves the page. Your links, lists, icons and settings live in
+a folder on the host. Start with bookmarks alone, add checks for your own services,
+or connect tools you already use through [plugins](#plugins-and-integrations).
 
-Run these commands in a new checkout. The two example files give you a grid of
-links and a checklist to try.
+## Install with Docker
+
+You need Docker with Compose, a shell and `curl`. The
+[public image](https://github.com/users/sageframe-no-kaji/packages/container/package/jikido)
+is available for Linux AMD64 and ARM64. The starter uses
+`ghcr.io/sageframe-no-kaji/jikido:latest`. Jikidō is in active development.
+
+**Keep the dashboard private.** Anyone who can reach it can read lists, service
+details and camera settings. The password protects editing. The starter binds to
+this computer only. For access from a phone or another computer, use an HTTPS
+reverse proxy on the host and restrict access to your trusted LAN or VPN.
+
+### 1. Get the starter files
+
+Start in a new, empty directory. These commands download the
+[Compose file](examples/start/compose.yaml), a [page of bookmarks](examples/start/page.yaml)
+and [two checklists](examples/start/tasks.md). You can skip Git and Python.
+
+```bash
+base=https://raw.githubusercontent.com/sageframe-no-kaji/jikido/main/examples/start
+mkdir data
+curl -fsSL "$base/compose.yaml" -o compose.yaml
+curl -fsSL "$base/page.yaml" -o data/page.yaml
+curl -fsSL "$base/tasks.md" -o data/tasks.md
+(umask 077 && printf 'JIKIDO_EDIT_PASSWORD=\nJIKIDO_PUSH_TOKEN=\n' > .env)
+```
+
+Open `.env` in a text editor. Put a strong, unique password after
+`JIKIDO_EDIT_PASSWORD=` and save the file. For a password containing special
+characters such as `$`, use single quotes around the value. A blank password
+disables editing. Leave `JIKIDO_PUSH_TOKEN` empty until you connect a sender.
+
+### 2. Start Jikidō
+
+Run these commands in the same directory.
+
+```bash
+docker compose pull
+docker compose up -d
+docker compose ps
+```
+
+Open [Jikidō](http://127.0.0.1:8000/) on the Docker host. Look for a greeting
+addressed to Ada, the **Daily** group and the **Today** list. On smaller
+screens the lists follow the links. The starter links under **Homelab** open the
+projects’ websites. No checks run until you add services or hosts.
+
+### 3. Make it yours
+
+1. Type `wik`. The search bar appears and **Wikipedia** comes first. Press Return
+   to open it, then use your browser’s Back button to return.
+2. Select the pencil at the top right, enter your password and press Return.
+   Select **+** beside **Daily**. Under **New link**, enter `Weather` and
+   `https://www.weather.gov/`, then select **add**. Drag the link into position.
+3. Open **settings** to replace Ada’s name and enter a time zone such as
+   `America/New_York`. You can also set a logo, calendar link, weather location
+   and rotating messages.
+   Save, then select **done** to leave edit mode. Type `wea` to find Weather.
+4. Tick **Charge both batteries** under **Today**. The task disappears from the
+   page. You have eight seconds to undo it. Select the Markdown icon below
+   the lists to see the checked line in the file.
+
+To use Jikidō every day, set your browser’s home or startup page to the address
+you just opened.
+
+## How the dashboard works
+
+**Search.** Matching happens in your browser. Exact titles come first, then
+prefixes, then matches anywhere in the title. Set `links.search` in
+`data/page.yaml` to a search URL containing `{query}` to send unmatched text to
+your search engine. A leading `!` sends the query straight there, which works
+with SearXNG bangs. Use `@` to find an inventory device by title, kind or
+location. The browser address bar can also send searches to `/?q=<text>`.
+
+**Lists.** Each `##` heading in `data/tasks.md` creates a widget. Add, edit or
+reorder tasks on the page. Press Tab to indent one level. At 04:00 in the page’s
+time zone by default, completed one-offs disappear from the file, unfinished tasks
+carry over and items marked `#daily` return unchecked. If the file changes while
+you edit it, Jikidō refuses the stale write. See the [list format](docs/lists.md).
+
+**Widgets.** Select the eye beside a heading to hide that widget. Only the crossed
+eye remains. Select it to bring the widget back. Each browser remembers its own
+choices. The **Act now** eye stays red and the widget reopens when the problems change.
+
+**Cameras.** If you already run go2rtc, open **settings → Cameras**, enter its
+base address and add each camera’s name and stream ID. Save to add the Cameras
+shortcut. Select a tile to enlarge it, then swipe or use the arrows to switch
+feeds. The browser connects directly to go2rtc. Jikidō stores the settings and
+never records video. See [camera access and playback](docs/page.md#cameras).
+
+### Watch a service
+
+A bookmark opens a URL. For a service, Jikidō also checks whether the URL responds.
+For example, to watch a photo server, add this top-level section to the starter
+`data/page.yaml`, replacing the example URL with one the container can reach.
+
+```yaml
+services:
+  photos:
+    title: Photos
+    url: https://photos.example.net/
+notes:
+  photos: Check the photo server and its storage mount.
+```
+
+Under `columns`, change the **Homelab** group’s existing `items` line to
+`items: [photos, assistant, immich, jellyfin, nextcloud]`. Save and reload.
+A grey dot beside **Photos** means Jikidō watches it. Set `check: false` on a
+service or host to skip checks.
+
+Jikidō requests service URLs and pings configured hosts every 15 seconds. It
+retries failures after five seconds. **Act now** shows confirmed failures in red,
+including your note. If a host goes down, its services turn red together and the
+widget shows a single host problem. **Maintenance** shows yellow warnings you can
+dismiss until midnight.
+
+A working photo server can still miss a backup. To catch that, have the backup
+job send a report with its result.
+
+## Plugins and integrations
+
+A plugin is a program you run separately. It sends data to Jikidō over HTTP.
+Use a **report** when the page should flag a problem and a **panel** when you
+want to display a few lines of text and links. Each push replaces that sender’s
+previous data of the same kind. If validation fails, the last good copy remains.
+
+| Send | What appears on the page |
+|---|---|
+| [Report](docs/reports.md) | A failed backup in **Act now**, a warning in **Maintenance**, or read-only tasks in a list. A missed reporting schedule also triggers a warning. |
+| [Panel](docs/panels.md) | A widget like **Projects** in the screenshot. Tap a long line to expand it. In edit mode, hide a line until its content changes. |
+| [Inventory](docs/inventory.md) | Services to place in groups, hosts to check and devices to find with `@`. Jikidō never writes back to your inventory. |
+| Pages | Static HTML page sets under `/docs/`. You can also upload or remove individual HTML pages from the menu in edit mode. |
+
+The current build uses one shared push token. Plugin-specific settings, separate
+tokens and a calendar events widget are still proposals. The calendar setting
+already available links the date in the header to a URL.
+
+### Try the Projects plugin
+
+The [example Python program](examples/plugins/projects.py) turns a
+[sample status file](examples/plugins/status.json) into a Projects panel.
+With Python 3.12 on the host, preview the JSON without sending anything.
+
+```bash
+plugins=https://raw.githubusercontent.com/sageframe-no-kaji/jikido/main/examples/plugins
+curl -fsSL "$plugins/projects.py" -o projects.py
+curl -fsSL "$plugins/status.json" -o status.json
+python3 projects.py status.json --dry-run
+```
+
+To send it, set `JIKIDO_PUSH_TOKEN` in `.env` to a new random secret distinct
+from the edit password. Run `docker compose up -d` to apply it. **Only give this
+token to trusted senders.** It authorizes all four push types, including HTML
+whose scripts run on the dashboard’s origin.
+
+The example replaces any existing panel named `projects`. On a fresh install,
+run this in Bash from the same directory and paste the token when prompted.
+
+```bash
+(
+  export JIKIDO_URL=http://127.0.0.1:8000
+  read -rsp 'Push token: ' JIKIDO_PUSH_TOKEN
+  echo
+  export JIKIDO_PUSH_TOKEN
+  python3 projects.py status.json
+)
+```
+
+Reload the dashboard and look for **Projects**. The example runs once and declares
+an hourly schedule. Run it hourly to keep the panel current. After more than two
+hours without a push, Jikidō warns you. If you’re just trying it out,
+[clear the demo panel and its schedule](docs/panels.md#clear-the-demo-panel)
+when you finish.
+
+To build your own sender, use
+`POST /push/<kind>/<name>` with an `Authorization: Bearer` header and the format
+linked in the table.
+
+## Configuration and updates
+
+Back up the entire `data/` directory and keep a separate private copy of `.env`.
+The container mounts `data/` at `/data`. Keep that directory in place when updating.
+
+| File | Purpose |
+|---|---|
+| [`data/page.yaml`](docs/page.md) | Header, groups, icons, bookmarks, services, hosts, widget placement, cameras and notes |
+| [`data/tasks.md`](docs/lists.md) | Markdown checklists |
+| [`data/messages.txt`](docs/page.md#the-message) | Optional replacement for the bundled messages, separated by lines of `---` |
+| `data/icons/` | Custom icons and logos, also available through the icon picker |
+| [`.env`](.env.example) | Edit password and push token. The source checkout also supports a host data path override. |
+
+Jikidō has no telemetry. Enabling weather sends your coordinates to Open-Meteo.
+The checker contacts the addresses you configure.
+
+To update the published image, run `docker compose pull` followed by
+`docker compose up -d` in the install directory. For changes to `.env` alone,
+run just `docker compose up -d`. Repeating the starter downloads would overwrite
+your settings and lists.
+
+### Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| The page won’t open | Run `docker compose ps` and `docker compose logs jikido`. On the Docker host, [health](http://127.0.0.1:8000/health) should return `{"status":"ok"}`. |
+| Port 8000 is in use | In the starter Compose file, change the mapping to `127.0.0.1:8080:8000`, run `docker compose up -d` and use port 8080 in the browser and plugin URL. |
+| The pencil is missing | Check that `JIKIDO_EDIT_PASSWORD` has a value in `.env`, then run `docker compose up -d`. |
+| A service stays red | Check that the container can reach the configured URL. Inside the container, `localhost` refers to the container itself. |
+| A camera won’t play | Open **Direct feed** on the same device. Check access to the relay, its stream ID and the HTTPS settings in the [camera guide](docs/page.md#cameras). |
+
+### Build from source instead
+
+With Git and Docker Compose installed, use a new checkout. The repository’s
+[Compose file](compose.yaml) builds locally and publishes port 8000 on all host
+interfaces by default. Restrict access before starting it. Keep `JIKIDO_PORT=8000`
+and set your edit password in `.env` as above.
 
 ```bash
 git clone https://github.com/sageframe-no-kaji/jikido.git
 cd jikido
 cp .env.example .env
 mkdir data
-cp examples/page.yaml examples/tasks.md data/
+cp examples/start/page.yaml examples/start/tasks.md data/
 ```
 
-Open `.env` and set `JIKIDO_EDIT_PASSWORD` to a strong, unique password to enable
-the pencil. Leave `JIKIDO_PUSH_TOKEN` empty until you want another program to send
-data. Keep `JIKIDO_PORT=8000` with the supplied Compose file.
-
-The sample uses example domains and reserved addresses. Replace them in
-`data/page.yaml` or expect alerts for those services. To skip checks on a service
-or host, set `check: false` on its entry. Remove the latitude and longitude if you
-want to skip weather requests.
-
-```bash
-docker compose up -d --build
-docker compose ps
-```
-
-On the Docker host, open [Jikidō](http://localhost:8000/) and look for the **Home**
-and **Elsewhere** groups and the **Today** list. The [health endpoint](http://localhost:8000/health)
-returns `{"status":"ok"}`. If the page fails to load, run `docker compose logs jikido`.
-
-### Make it yours
-
-1. Select the pencil at the top right and sign in. Use **+** beside a group to add a
-   link. Drag items and groups into place. Choose **done** to leave edit mode.
-2. Start typing the link's title. The bar appears as you type. Return opens the top
-   match. Exact titles come first, then prefixes, then other matches.
-3. Open **Settings** in edit mode to set a greeting, logo, calendar link, time zone,
-   weather location and rotating messages.
-4. Use the eye on a sidebar widget to hide it. Only the crossed eye remains. Select it
-   to restore the widget. Each browser remembers its choices. The **Act now** eye
-   stays red and the widget reopens when the problem changes.
-
-Back up the entire data directory and keep a separate private copy of `.env`. To
-update from a clean checkout, run `git pull --ff-only` and `docker compose up -d --build`.
-After editing only `.env`, run `docker compose up -d` to recreate the service with
-the updated environment. Leave your existing data files in place.
-
-## Configuration
-
-Paths in this table are relative to the checkout with the default data mount.
-
-| File | Purpose |
-|---|---|
-| [`data/page.yaml`](docs/page.md) | Header, groups, icons, bookmarks, services, hosts, widget placement, cameras and notes |
-| [`data/tasks.md`](docs/lists.md) | Markdown checklists, one widget per `##` heading |
-| [`data/messages.txt`](docs/page.md#the-message) | Optional replacement for the sample messages, separated by lines of `---` |
-| `data/icons/` | Custom icons and logos, also available through the icon picker |
-| [`.env`](.env.example) | Edit password, push token and data mount settings |
-
-**Search.** Set `links.search` to a search URL containing `{query}`. Unmatched text
-goes to that search engine. A leading `!` sends the query straight there, which works
-with SearXNG bangs. A leading `@` looks for a device by title, kind or location.
-You can also use Jikidō as a browser search engine through `/?q=<text>`.
-
-**Lists.** Add, tick, undo, edit and reorder tasks from a widget. Press Tab to indent
-one level. At the daily reset, checked one-offs disappear, incomplete items carry
-over and `#daily` items return unchecked. The Markdown icon below the lists opens
-the whole file for editing. If the file changed elsewhere, Jikidō refuses the stale write.
-
-**Cameras.** In **Settings → Cameras**, enter the base address of your go2rtc server
-and a name and stream ID for each feed. Save to add a Cameras shortcut. Tap a tile
-to enlarge it and swipe to switch feeds. Your browser connects directly to go2rtc.
-See [camera setup and access](docs/page.md#cameras).
-
-## Service checks and integrations
-
-The checker requests configured service URLs and pings hosts every 15 seconds.
-It retries failures after five seconds. Watched items show a grey dot. **Act now**
-shows confirmed failures in red and groups services on a failed host. Add a note
-to a service to describe the next step. **Maintenance** shows yellow warnings,
-which you can dismiss until midnight.
-
-To accept pushes, set a separate `JIKIDO_PUSH_TOKEN` and recreate the container.
-Trusted senders use `POST /push/<kind>/<name>` with an `Authorization: Bearer` header.
-The token grants access to all push types, including HTML pages. Only accept pages
-from sources you trust because their scripts run on the dashboard's origin.
-
-| Kind | What it adds |
-|---|---|
-| [Inventory](docs/inventory.md) | Services, hosts or devices. Place new services in groups from edit mode. Devices appear in the menu and in `@` searches. |
-| [Report](docs/reports.md) | Status, suggested actions and links from external checks. A missed reporting interval eventually raises a warning. Reports can also supply read-only list items. |
-| [Panel](docs/panels.md) | A titled widget of lines and links from an external program. See the [example plugin](examples/plugins/projects.py). |
-| Pages | Static page sets under `/docs/`. In edit mode, use the menu to upload or remove individual HTML pages. |
-
-Jikidō reads inventory copies supplied to it. It never writes back to your source
-inventory. The app has no telemetry. Weather requests send configured coordinates
-to Open-Meteo. The checker contacts the addresses you configure.
+After editing `.env`, run `docker compose up -d --build`. To update a clean checkout,
+run `git pull --ff-only` and `docker compose up -d --build`. The separate
+[monitoring example](examples/page.yaml) uses reserved addresses and example domains.
+Expect alerts until you replace them or disable their checks. Remove the coordinates
+to skip weather requests.
 
 ## Development
 

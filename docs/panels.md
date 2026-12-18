@@ -141,3 +141,23 @@ JIKIDO_URL=https://start.example.com JIKIDO_PUSH_TOKEN=... \
 
 Run it from a scheduler on whichever machine holds the data, or straight after the data changes.
 `examples/panels/projects.json` is the document it sends.
+
+## Clear the demo panel
+
+If you tried the [Projects example](../README.md#try-the-projects-plugin),
+stop any scheduled runs first. The following Bash command replaces the entire
+`projects` panel on the local starter installation. Use it only for the demo.
+
+```bash
+(
+  read -rsp 'Push token: ' token
+  echo
+  printf 'Authorization: Bearer %s\n' "$token" |
+    curl -fsS -H @- -H 'Content-Type: application/json' \
+      --data '{"panel":"projects","title":"Projects","lines":[]}' \
+      http://127.0.0.1:8000/push/panel/projects
+)
+```
+
+The response should include `"lines":0`. Reload the page. The empty list removes
+the widget, and omitting `expected_every` stops future warnings about missed pushes.
