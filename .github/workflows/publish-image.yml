@@ -1,0 +1,94 @@
+name: Publish container image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency: publish-container
+
+env:
+  IMAGE: ghcr.io/sageframe-no-kaji/jikido
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Build only from the public source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git init -q
+          git fetch --depth=1 --no-tags "$source_url.git" "$GITHUB_SHA"
+          git archive "$GITHUB_SHA" -- Dockerfile .dockerignore LICENSE README.md \
+            pyproject.toml uv.lock src defaults | docker build --pull \
+              --label "org.opencontainers.image.source=$source_url" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.opencontainers.image.licenses=MIT" \
+              --tag "$IMAGE:sha-$GITHUB_SHA-$ARCH" -
+      - name: Test startup and example data before pushing
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$IMAGE:sha-$GITHUB_SHA-$ARCH"
+          test "$(docker image inspect "$tag" --format '{{.Architecture}}')" = "$ARCH"
+          mkdir data
+          git show "$GITHUB_SHA:examples/page.yaml" > data/page.yaml
+          git show "$GITHUB_SHA:examples/tasks.md" > data/tasks.md
+          cid=$(docker run -d --rm --network none -v "$PWD/data:/data" "$tag")
+          trap 'docker stop -t 5 "$cid" >/dev/null' EXIT
+          docker exec -i "$cid" python - <<'PY'
+          import time
+          from urllib.request import urlopen
+
+          base = "http://127.0.0.1:8000"
+          for _ in range(30):
+              try:
+                  with urlopen(base + "/health", timeout=2) as response:
+                      if response.status == 200:
+                          break
+              except OSError:
+                  pass
+              time.sleep(1)
+          else:
+              raise SystemExit("Health check failed")
+          with urlopen(base + "/", timeout=5) as response:
+              html = response.read().decode()
+          if not all(label in html for label in ("Photos", "Elsewhere", "Today")):
+              raise SystemExit("Example dashboard did not render")
+          PY
+      - name: Push tested image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:sha-$GITHUB_SHA-$ARCH"
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Publish the multi-platform image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="$IMAGE:sha-$GITHUB_SHA"
+          docker buildx imagetools create -t "$tag" -t "$IMAGE:latest" "$tag-amd64" "$tag-arm64"
+          docker buildx imagetools inspect "$IMAGE:latest"
+          docker pull "$IMAGE:latest"
