@@ -4,14 +4,18 @@ Jikidō is a self-hosted browser start page for a homelab. Type a few letters an
 Return to open a bookmark or service. Keep checklists beside your links. When a service
 stops answering, the page shows what failed, when it started and where to look.
 
-You open the browser to check your mail. Beside the Mail link, you see that the
-overnight photo backup failed because the drive went offline. When the backup job
-reports success, the alert disappears.
+Jikidō grew out of using [Flame](https://github.com/pawelmalak/flame) by Paweł Malak.
+The layout and the pleasure of opening a favorite link with a few keystrokes owe
+a great deal to Flame. Jikidō’s code was written independently.
 
-![Jikidō with a photo backup alert on the left, eight groups of links in the center, and two checklists and a Projects panel on the right](docs/dashboard.png)
+You open the browser to check your mail and see a red light beside **Photos**.
+The photo server is up, but the overnight backup failed. **Act now** tells you
+the drive went offline. When the backup job reports success, the alert disappears.
 
-*The [starter files](examples/start/) give you Ada’s links and lists. The screenshot
-also shows a fictional backup report and a Projects panel sent by external programs.*
+![Jikidō showing partly cloudy weather at 56°F, a red Photos backup failure, a yellow Nextcloud storage warning, grey lights for Home Assistant and Jellyfin, and two checklists beside the links](docs/dashboard.png)
+
+*The [starter files](examples/start/) include bookmarks and checklists. This
+example adds weather, monitored services and a Projects panel using sample data.*
 
 One Docker container serves the page. Your links, lists, icons and settings live in
 a folder on the host. Start with bookmarks alone, add checks for your own services,
@@ -101,11 +105,26 @@ you edit it, Jikidō refuses the stale write. See the [list format](docs/lists.m
 eye remains. Select it to bring the widget back. Each browser remembers its own
 choices. The **Act now** eye stays red and the widget reopens when the problems change.
 
+**Weather.** Open **settings**, enter latitude and longitude, choose metric or
+imperial units and save. The header shows current conditions, the temperature
+and today’s high and low. Jikidō sends the coordinates to Open-Meteo every
+30 minutes and keeps the last reading if a request fails. Leave both fields
+blank to turn weather off.
+
 **Cameras.** If you already run go2rtc, open **settings → Cameras**, enter its
 base address and add each camera’s name and stream ID. Save to add the Cameras
 shortcut. Select a tile to enlarge it, then swipe or use the arrows to switch
 feeds. The browser connects directly to go2rtc. Jikidō stores the settings and
 never records video. See [camera access and playback](docs/page.md#cameras).
+
+### Read the service lights
+
+| Light beside a link | What it means |
+|---|---|
+| Grey | Jikidō watches the service and has no current warning or failure to show. |
+| Yellow | A warning appears in **Maintenance**, such as Nextcloud running low on space. |
+| Red | A check failed twice or a sender reported a failure. **Act now** shows the problem and any suggested action. |
+| No light | Jikidō has no status to display for this link. Ordinary bookmarks have no light. |
 
 ### Watch a service
 
@@ -124,8 +143,8 @@ notes:
 
 Under `columns`, change the **Homelab** group’s existing `items` line to
 `items: [photos, assistant, immich, jellyfin, nextcloud]`. Save and reload.
-A grey dot beside **Photos** means Jikidō watches it. Set `check: false` on a
-service or host to skip checks.
+Look for the light beside **Photos**. Set `check: false` on a service or host
+to skip checks.
 
 Jikidō requests service URLs and pings configured hosts every 15 seconds. It
 retries failures after five seconds. **Act now** shows confirmed failures in red,
@@ -208,8 +227,7 @@ The container mounts `data/` at `/data`. Keep that directory in place when updat
 | `data/icons/` | Custom icons and logos, also available through the icon picker |
 | [`.env`](.env.example) | Edit password and push token. The source checkout also supports a host data path override. |
 
-Jikidō has no telemetry. Enabling weather sends your coordinates to Open-Meteo.
-The checker contacts the addresses you configure.
+Jikidō has no telemetry. The checker contacts the addresses you configure.
 
 To update the published image, run `docker compose pull` followed by
 `docker compose up -d` in the install directory. For changes to `.env` alone,
@@ -276,10 +294,9 @@ Git-ignored `.sweep-names` file.
 直堂 (*jikidō*) is the monk on duty in a Zen meditation hall, who keeps the hall
 in order and stays out of the way.
 
-The page's look follows [Flame](https://github.com/pawelmalak/flame) by Paweł Malak,
-which was inspired by [SUI](https://github.com/jeroenpardon/sui) by Jeroen Pardon.
-Jikidō takes no code from either. The icons are [Material Design Icons](https://pictogrammers.com/library/mdi/)
-and the type is Roboto.
+Flame’s design was inspired by [SUI](https://github.com/jeroenpardon/sui) by
+Jeroen Pardon. Jikidō uses [Material Design Icons](https://pictogrammers.com/library/mdi/)
+and Roboto.
 
 Jikidō is available under the [MIT license](LICENSE). See the
 [third-party notices](src/jikido/static/LICENSES.md) for bundled assets.
