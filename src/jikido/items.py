@@ -54,10 +54,12 @@ class Catalog:
     columns: list[list[GroupView]]
     notices: list[str]
     new: list[Item] = field(default_factory=list)
+    cameras: Item | None = None
 
     def launchable(self) -> list[Item]:
         """Items the bar can open."""
-        return [item for item in self.items.values() if item.url is not None]
+        links = [item for item in self.items.values() if item.url is not None]
+        return [self.cameras, *links] if self.cameras else links
 
 
 def launch_url(service: Service, links: Links) -> str | None:
@@ -227,4 +229,5 @@ def build(page: Page, services: dict[str, Service], icon: IconDefault | None = N
         (items[key] for key in services if key not in skip and items[key].url is not None),
         key=lambda item: (item.title.lower(), item.key),
     )
-    return Catalog(items=items, columns=columns, notices=notices, new=new)
+    cameras = Item("cameras", "Cameras", "/cameras", None, "cctv") if page.cameras else None
+    return Catalog(items=items, columns=columns, notices=notices, new=new, cameras=cameras)

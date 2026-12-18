@@ -163,6 +163,10 @@ img.icon { object-fit: contain; padding: 0.15rem; }
   border: 0; background: transparent;
 }
 .widget.collapsed > .widget-heading, .widget.collapsed .widget-eye { margin: 0; }
+/* Mirror the two columns. The eye stays in place as its widget disappears. */
+.side.right .widget-heading { flex-direction: row-reverse; }
+.side.right .widget:not(.collapsed) .widget-eye { margin-inline: -0.5rem 0; }
+.side.right .widget.collapsed { margin-inline: calc(0.4rem + 1px) auto; }
 .side .widget.collapsed > :not(.widget-heading), .widget.collapsed h2 { display: none; }
 .widget.collapsed + .widget.collapsed { margin-top: 0; }
 .widget.act-now h2, .widget.act-now.collapsed .widget-eye { color: var(--red); }
@@ -319,6 +323,20 @@ body.editing .menu-tools { display: flex; flex-wrap: wrap; align-items: center; 
 .editor-dialog label.upload { margin: 0.3rem 0 0; font-weight: 400; }
 .editor-dialog label.upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .dialog-error { margin: 0.4rem 0; color: #b42318; font-size: 0.85rem; }
+.camera-settings { border-block: 1px solid var(--rule); margin: 0.75rem 0; padding-block: 0.45rem; }
+.camera-settings summary { font-weight: 500; cursor: pointer; padding-block: 0.3rem; }
+.camera-settings summary .hint { display: inline; margin-left: 0.35rem; }
+.editor-dialog .camera-row .tool { flex: none; min-height: 2.25rem; min-width: 2.25rem; margin-bottom: 0.6rem; }
+.camera-settings [data-add-camera] { min-height: 2.4rem; color: var(--ink); }
+.settings-save {
+  position: sticky; bottom: -1rem; display: flex; align-items: center; gap: 0.8rem;
+  border-top: 1px solid var(--rule); background: var(--lift); padding-block: 0.65rem;
+}
+.settings-save button { margin-left: auto; }
+@media (pointer: coarse) {
+  .editor-dialog .camera-settings input { font-size: 1rem; min-height: 2.75rem; }
+  .camera-settings button, .settings-save button { min-height: 2.75rem; }
+}
 
 /* The logo row at the top of the settings */
 .logo-section { margin-bottom: 0.8rem; border-bottom: 1px solid var(--rule); }

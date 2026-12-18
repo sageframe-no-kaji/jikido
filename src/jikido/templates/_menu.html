@@ -1,6 +1,6 @@
 {# The corner menu. In edit mode it shows even with nothing in it, so its + can upload a page;
    the + and the ×s show only in edit mode (page.css). #}
-{% set has_entries = has_devices or infra_pages or uploaded %}
+{% set has_entries = has_devices or has_cameras or infra_pages or uploaded %}
 {% if has_entries or editable %}
 <details class="menu{% if not has_entries %} empty{% endif %}"{% if menu_open %} open{% endif %}>
   <summary class="corner-button" aria-label="Menu" title="Menu">
@@ -8,6 +8,7 @@
   </summary>
   <div class="menu-list">
     {% if has_devices %}<ul><li><a href="/devices">Devices</a></li></ul>{% endif %}
+    {% if has_cameras %}<ul><li><a href="/cameras">Cameras</a></li></ul>{% endif %}
     {% for set_name, entries in infra_pages %}
     <p class="menu-set">{{ set_name }}</p>
     <ul>

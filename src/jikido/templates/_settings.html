@@ -3,7 +3,25 @@
   <button type="button" class="tool" data-close title="Close"><span class="mdi mdi-close" aria-hidden="true"></span></button>
 </div>
 {% include "_logo.html" %}
-<form class="dialog-form settings" data-form="settings">
+{% macro feed_row(feed=None) %}
+  <div class="row camera-row">
+    <label>Name<input name="camera-name" value="{{ feed.name if feed else '' }}" required placeholder="Garden"></label>
+    <label>Stream ID<input name="camera-stream" value="{{ feed.stream if feed else '' }}" required placeholder="garden" autocapitalize="none" spellcheck="false"></label>
+    <button type="button" class="tool" data-remove-camera aria-label="Remove camera" title="Remove camera"><span class="mdi mdi-close" aria-hidden="true"></span></button>
+  </div>
+{% endmacro %}
+<form class="dialog-form settings" data-form="settings" data-version="{{ settings_version }}">
+  <details class="camera-settings">
+    <summary>Cameras <span class="hint">{{ cameras.feeds|length if cameras else 'Off' }}</span></summary>
+    <p class="dialog-note">Anyone who can open the dashboard can open the camera page. Use the go2rtc base address without a password.</p>
+    <label>go2rtc address
+      <input name="relay" type="url" value="{{ cameras.relay if cameras else '' }}" placeholder="https://relay.example.org" autocapitalize="none" spellcheck="false">
+    </label>
+    <div data-feeds>{% if cameras %}{% for feed in cameras.feeds %}{{ feed_row(feed) }}{% endfor %}{% endif %}</div>
+    <template id="camera-row">{{ feed_row() }}</template>
+    <button type="button" class="link" data-add-camera>+ Add camera</button>
+    <span class="hint">Remove all cameras and save to turn off the shortcut.</span>
+  </details>
   <label>Name <input name="name" value="{{ header.name or '' }}" placeholder="the greeting's name"></label>
   <label>Calendar <input name="calendar" value="{{ header.calendar or '' }}" placeholder="where the date links"></label>
   <label>Time zone <input name="timezone" value="{{ header.timezone }}" placeholder="America/New_York"></label>
@@ -25,5 +43,8 @@
     <textarea name="text" rows="12" spellcheck="false">{{ messages_text }}</textarea>
   </label>
   <input type="hidden" name="messages_version" value="{{ messages_version }}">
-  <div class="row end"><button type="submit">save</button></div>
+  <div class="settings-save">
+    <p hidden class="dialog-error" role="alert"></p>
+    <button type="submit">save</button>
+  </div>
 </form>

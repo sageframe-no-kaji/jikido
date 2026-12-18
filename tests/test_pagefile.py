@@ -1,5 +1,6 @@
 """Page writes: operations on page.yaml that keep hand comments and refuse stale versions."""
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -51,6 +52,22 @@ def test_a_hand_written_hosts_section_is_kept(path: Path) -> None:
 
 def test_unchanged_file_round_trips(path: Path) -> None:
     assert run(path, lambda doc: None) == PAGE
+
+
+def test_concurrent_settings_preserve_the_first_write(path: Path) -> None:
+    version = pagefile.current_version(path)
+
+    def save(name: str) -> str:
+        try:
+            pagefile.apply(path, version, pagefile.set_header({"name": name}))
+        except pagefile.StaleError:
+            return ""
+        return name
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        saved = list(pool.map(save, ["A", "B"]))
+    assert saved.count("") == 1
+    assert parse(path.read_text()).header.name == "".join(saved)
 
 
 def test_move_pane_keeps_comments_and_mode(path: Path) -> None:

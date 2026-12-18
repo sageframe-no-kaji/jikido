@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0c1219">
+<title>Cameras</title>
+<link rel="stylesheet" href="{{ asset('page.css') }}">
+<link rel="stylesheet" href="{{ asset('cameras.css') }}">
+<script defer src="{{ asset('cameras.js') }}"></script>
+</head>
+<body>
+<header>
+  <a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Jikidō</a>
+  <h1>Cameras</h1>
+  <button id="retry" aria-label="Reconnect cameras"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>Retry</button>
+</header>
+<p hidden id="notice" role="status">Camera relay unavailable. Check your connection, then retry.</p>
+<div id="wall" data-relay="{{ cameras.relay }}">
+  {% for feed in cameras.feeds %}
+  <button class="feed" data-stream="{{ feed.stream }}">
+    <video muted autoplay playsinline disablepictureinpicture></video>
+    <canvas aria-hidden="true"></canvas>
+    <img hidden alt="" draggable="false">
+    <span class="info"><span class="name">{{ feed.name }}</span><span class="state">Connecting…</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg>
+    </span>
+  </button>
+  {% endfor %}
+</div>
+<div id="scale" role="group" aria-label="Zoom" hidden>
+  <button aria-pressed="true">1×</button>
+  <button aria-pressed="false">2×</button>
+  <button aria-pressed="false">3×</button>
+  <a id="direct" target="_blank" rel="noopener noreferrer">Direct feed</a>
+</div>
+<nav hidden aria-label="Camera controls">
+  <button id="prev" aria-label="Previous camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>All cameras</button>
+  <button id="next" aria-label="Next camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+</nav>
+</body>
+</html>

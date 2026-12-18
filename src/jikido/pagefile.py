@@ -7,6 +7,7 @@ is checked against the schema before it replaces the file, whole, with the file'
 
 import hashlib
 import io
+import threading
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 
@@ -20,6 +21,7 @@ MAX_TITLE = 60
 MAX_NOTE = 200
 
 Operation = Callable[[CommentedMap], None]
+_page_lock = threading.Lock()
 
 
 class StaleError(Exception):
@@ -57,6 +59,12 @@ def flow(items: list[str]) -> CommentedSeq:
 
 def apply(path: Path, sent: str, operation: Callable[[CommentedMap], None]) -> None:
     """Apply one operation to page.yaml if it is still the version the page read."""
+    # The server runs writes on worker threads. Check the version and write as one operation.
+    with _page_lock:
+        _apply(path, sent, operation)
+
+
+def _apply(path: Path, sent: str, operation: Callable[[CommentedMap], None]) -> None:
     try:
         text = path.read_text(encoding="utf-8")
         mode = path.stat().st_mode & 0o777
@@ -295,12 +303,17 @@ def delete_link(key: str) -> Operation:
 
 
 def set_header(fields: Mapping[str, object]) -> Operation:
-    """Write the header's fields; an empty one is removed, so its default applies."""
+    """Save settings together. Only touch the optional camera section if supplied."""
 
     def operation(doc: CommentedMap) -> None:
         header = mapping(doc, "header")
         for name, value in fields.items():
-            if value is None or value == "":
+            if name == "cameras":
+                if value is None:
+                    doc.pop(name, None)
+                else:
+                    doc[name] = value
+            elif value is None or value == "":
                 header.pop(name, None)
             else:
                 header[name] = value

@@ -93,9 +93,9 @@ function countNew(root) {
 }
 
 // One write; true when it landed, false when it was refused (the grid then shows why).
-async function send(operation, body) {
+async function send(operation, body, form = null) {
   const grid = document.querySelector("#grid .grid");
-  body.version = grid ? grid.dataset.version : "";
+  body.version = form ? form.dataset.version : grid ? grid.dataset.version : "";
   const response = await fetch("/edit/" + operation, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -105,7 +105,27 @@ async function send(operation, body) {
     window.location.reload();
     return false;
   }
+  if (!response.ok) {
+    if (form) {
+      const failure = response.status === 422 ? (await response.json()).detail?.[0] : null;
+      if (failure?.loc?.includes("cameras")) {
+        form.querySelector(".camera-settings").open = true;
+        const field = failure.loc.at(-1);
+        const messages = {
+          relay: "Enter an HTTP or HTTPS address without credentials, a query or a fragment.",
+          stream: "Use letters, numbers, spaces, dots, dashes or underscores for the stream ID.",
+          name: "Give each camera a name.",
+          cameras: "Use a different stream ID for each camera.",
+        };
+        settingsError(form, messages[field] || "Check the camera settings.");
+      } else settingsError(form, "Could not save settings. Check the fields and try again.");
+    }
+    return false;
+  }
   swapGrid(await response.text());
+  if (form && response.headers.get("X-Jikido-Refused")) {
+    settingsError(form, document.querySelector("#grid .notice").textContent);
+  }
   return response.ok && !response.headers.get("X-Jikido-Refused");
 }
 
@@ -116,9 +136,11 @@ async function openDialog(url) {
   if (response.status === 401) return window.location.reload();
   if (!response.ok) return;
   dialog.innerHTML = await response.text();
+  const settings = dialog.querySelector("form.settings");
+  if (settings) settings.dataset.original = JSON.stringify(cameraSettings(settings));
   if (!dialog.open) dialog.showModal();
   const fields = dialog.querySelectorAll(".picker-filter, input:not([type=hidden]), textarea");
-  const first = [...fields].find((field) => !field.closest("[hidden]"));
+  const first = [...fields].find((field) => !field.closest("[hidden], details:not([open])"));
   if (first) first.focus();
 }
 
@@ -137,6 +159,41 @@ function filterPicker(input) {
 function number(text) {
   return text.trim() === "" ? null : Number(text);
 }
+
+function cameraSettings(form) {
+  const feeds = Array.from(form.querySelectorAll(".camera-row"), row => ({
+    name: row.querySelector('[name="camera-name"]').value.trim(),
+    stream: row.querySelector('[name="camera-stream"]').value.trim(),
+  }));
+  return feeds.length ? { relay: form.elements.relay.value.trim(), feeds } : null;
+}
+
+function settingsError(form, message) {
+  const error = form.querySelector(".dialog-error");
+  error.hidden = false;
+  error.textContent = message;
+}
+
+document.addEventListener("invalid", event => {
+  const section = event.target.closest(".camera-settings");
+  if (section) section.open = true;
+}, true);
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-add-camera], [data-remove-camera]");
+  if (!button) return;
+  const section = button.closest(".camera-settings");
+  const rows = section.querySelector("[data-feeds]");
+  if (button.hasAttribute("data-add-camera")) {
+    rows.append(section.querySelector("template").content.cloneNode(true));
+    rows.lastElementChild.querySelector("input").focus();
+  } else {
+    button.closest(".camera-row").remove();
+    if (!rows.children.length) section.querySelector('[name="relay"]').value = "";
+    section.querySelector("[data-add-camera]").focus();
+  }
+  section.querySelector("summary .hint").textContent = rows.children.length || "Off";
+});
 
 async function submitForm(form) {
   const data = form.dataset;
@@ -160,12 +217,21 @@ async function submitForm(form) {
       messages: form.elements.messages.checked,
       message_every: number(field("message_every")),
     };
-    if (!(await send("header", header))) return;
+    const cameras = cameraSettings(form);
+    if (!cameras && field("relay").trim()) {
+      form.querySelector(".camera-settings").open = true;
+      return settingsError(form, "Add a camera or clear the go2rtc address.");
+    }
+    const changed = JSON.stringify(cameras) !== form.dataset.original;
+    if (changed) header.cameras = cameras;
+    if (!(await send("header", header, form))) return;
+    form.dataset.version = document.querySelector("#grid .grid").dataset.version;
     const text = field("text");
     if (text !== form.elements.text.defaultValue) {
       const body = { messages_version: field("messages_version"), text };
-      if (!(await send("messages", body))) return;
+      if (!(await send("messages", body))) return settingsError(form, "Messages changed. Reopen Settings to review them.");
     }
+    if (changed) return window.location.reload();
     window.htmx.ajax("GET", "/partials/header", "#header");
     closeDialog();
   }
@@ -289,7 +355,11 @@ async function setLogo(logo) {
   const row = document.querySelector("#editor-dialog [data-logo-row]");
   if (row) row.outerHTML = await response.text();
   window.htmx.ajax("GET", "/partials/header", "#header");
-  loadGrid(true);
+  await loadGrid(true);
+  const settings = document.querySelector("#editor-dialog form.settings");
+  if (settings && !response.headers.get("X-Jikido-Refused")) {
+    settings.dataset.version = document.querySelector("#grid .grid").dataset.version;
+  }
 }
 
 function openLogoPicker(button) {

@@ -83,6 +83,8 @@ Every field the file takes. Anything else is refused.
 | | `units` | `metric` (default) or `imperial` |
 | | `messages` | `true` (default) to show a message from `messages.txt` |
 | | `message_every` | minutes until the next message; default 1440 |
+| `cameras` | `relay` | HTTP or HTTPS base address of go2rtc, including any path prefix |
+| | `feeds` | one or more cameras in display order, each with a display `name` and a unique `stream` ID |
 | `links` | `domain` | fills `{domain}` in `pattern` |
 | | `pattern` | where an inventory service opens; must contain `{name}` |
 | | `search` | where the bar sends text that matches nothing; must contain `{query}` |
@@ -104,6 +106,31 @@ Every field the file takes. Anything else is refused.
 
 Edit mode never writes `hosts:`, `widgets:` or `lists:`; edit them by hand. Every page edit keeps them as
 written.
+
+## Cameras
+
+Open **Settings → Cameras**, enter the go2rtc address, then choose **Add camera** for
+each feed. Enter the name to show and the stream ID configured in go2rtc. Save to
+show Cameras in the menu, in the search bar and above the first group's links.
+Remove every camera and save to turn it off. A hand-written section looks like this
+
+```yaml
+cameras:
+  relay: https://relay.example.org
+  feeds:
+    - {name: Garden, stream: garden}
+    - {name: Gate, stream: gate-2}
+```
+
+Use stream IDs made of letters, digits, spaces, dots, dashes and underscores.
+Keep credentials and source URLs out of these settings. Anyone who can read the
+dashboard can open `/cameras` and see the relay address and stream IDs. Each browser
+connects directly to go2rtc, so it needs access to that server and permission to
+request media from the dashboard's origin. Use an HTTPS relay for an HTTPS dashboard.
+
+Select a feed to enlarge it. Swipe or use the arrows to switch cameras. The player
+labels refreshed snapshots when live playback fails. **Direct feed** opens the
+go2rtc player. Jikidō stores the configuration only.
 
 ## The message
 

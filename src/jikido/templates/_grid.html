@@ -42,6 +42,9 @@
       </h2>
       <ul data-col="{{ col }}" data-index="{{ loop.index0 }}">
         {% set group_index = loop.index0 %}
+        {% if group is sameas camera_group %}
+        <li><a href="{{ camera_link.url }}">{{ icon(camera_link) }}<span class="title">{{ camera_link.title }}</span></a></li>
+        {% endif %}
         {% for item in group.items %}
         {% set state = states.get(item.key) %}
         <li data-key="{{ item.key }}"{% if state %} class="{{ state }}"{% endif %}>

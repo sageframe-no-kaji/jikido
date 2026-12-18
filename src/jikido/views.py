@@ -23,7 +23,7 @@ from pydantic import BaseModel, ValidationError
 from jikido import checker, docs, icons, items, lists, messages, pagefile, panels, session, snooze
 from jikido.config import Settings
 from jikido.match import resolve
-from jikido.page import IMAGE_SUFFIXES, Header, Page, PageStore
+from jikido.page import IMAGE_SUFFIXES, Cameras, Header, Page, PageStore
 from jikido.reports import ReportStore, generated
 from jikido.watch import Line, Watch, Watched, host, service
 from jikido.weather import Weather
@@ -68,6 +68,7 @@ class HeaderEdit(BaseModel):
     units: str = ""
     messages: bool = True
     message_every: int | None = None
+    cameras: Cameras | None = None
 
 
 class LogoEdit(BaseModel):
@@ -340,7 +341,11 @@ def make_router(
     def grid_context(
         built: items.Catalog, notices: list[str], editing: bool = False
     ) -> dict[str, Any]:
+        # The automatic shortcut has no stored position. Keep it out of drag-and-drop indices.
+        first = next((group for column in built.columns for group in column), None)
         return status(built) | {
+            "camera_group": first if built.cameras and not editing else None,
+            "camera_link": built.cameras,
             "columns": built.columns,
             "bar_items": [asdict(item) for item in built.launchable()],
             "bar_devices": [asdict(device) for device in devices() if device.active],
@@ -433,6 +438,7 @@ def make_router(
             "uploaded": docs.uploads(docs_dir),
             "uploads_set": docs.UPLOADS,
             "has_devices": bool(devices()),
+            "has_cameras": store.load()[0].cameras is not None,
             "editable": settings.edit_password is not None,
         }
 
@@ -451,7 +457,7 @@ def make_router(
         built, notices = catalog()
         current, _ = store.load()
         if q:
-            target = resolve(built.items.values(), q, current.links.search, devices())
+            target = resolve(built.launchable(), q, current.links.search, devices())
             if target is not None:
                 return RedirectResponse(target, status_code=302)
         context = header_context(current.header, skip, slot) | grid_context(built, notices)
@@ -609,6 +615,15 @@ def make_router(
             headers={"X-Content-Type-Options": "nosniff"},
         )
 
+    @router.get("/cameras", response_class=HTMLResponse)
+    def cameras_page(request: Request) -> Response:
+        cameras = store.load()[0].cameras
+        if cameras is None:
+            raise HTTPException(404)
+        return templates.TemplateResponse(
+            request, "cameras.html", {"cameras": cameras}, headers={"Cache-Control": "no-store"}
+        )
+
     @router.get("/devices", response_class=HTMLResponse)
     def devices_page(request: Request) -> Response:
         """Every device, read-only; absent when none are stored."""
@@ -690,10 +705,13 @@ def make_router(
     @router.get("/partials/settings", response_class=HTMLResponse)
     def settings_dialog(request: Request) -> Response:
         need_session(request)
+        version = pagefile.current_version(page_path)
         current, _ = store.load()
         text = messages.text(settings.data_dir)
         context = {
             "header": current.header,
+            "settings_version": version,
+            "cameras": current.cameras,
             "logo": current.header.logo,
             "messages_text": text,
             "messages_version": pagefile.version(text),
@@ -759,7 +777,10 @@ def make_router(
 
     @router.post("/edit/header", response_class=HTMLResponse)
     def edit_header(body: HeaderEdit, request: Request) -> Response:
-        fields = body.model_dump(exclude={"version"})
+        exclude = {"version"}
+        if "cameras" not in body.model_fields_set:
+            exclude.add("cameras")
+        fields = body.model_dump(exclude=exclude)
         return write(
             request, lambda: pagefile.apply(page_path, body.version, pagefile.set_header(fields))
         )

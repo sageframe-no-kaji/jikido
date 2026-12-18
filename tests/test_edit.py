@@ -427,3 +427,81 @@ def test_page_writes_need_the_session(editable: Settings) -> None:
 
 def test_without_editing_an_empty_menu_is_not_drawn(client: TestClient) -> None:
     assert '<details class="menu' not in client.get("/").text
+
+
+def camera_config() -> dict[str, object]:
+    return {
+        "relay": "https://relay.example.org:8443/video/",
+        "feeds": [
+            {"name": "Garden & pond", "stream": "pond-1"},
+            {"name": 'Gate "A" <south>', "stream": "gate 2"},
+        ],
+    }
+
+
+def test_cameras_settings_lifecycle(editable: Settings, editor: TestClient) -> None:
+    path = editable.data_dir / "page.yaml"
+    viewer = TestClient(create_app(editable))
+    assert viewer.get("/cameras").status_code == 404
+    assert 'href="/cameras"' not in viewer.get("/").text
+    body = {"version": version(editable), "timezone": "UTC", "cameras": camera_config()}
+    assert viewer.post("/edit/header", json=body).status_code == 401
+    assert path.read_text() == PAGE
+    assert "X-Jikido-Refused" not in editor.post("/edit/header", json=body).headers
+    saved = path.read_text()
+    assert "# hand comment" in saved
+    assert "X-Jikido-Refused" in editor.post("/edit/header", json=body).headers
+    assert path.read_text() == saved
+    dialog = editor.get("/partials/settings").text
+    assert 'value="https://relay.example.org:8443/video"' in dialog
+    assert 'value="gate 2"' in dialog
+    assert "Garden &amp; pond" in dialog
+    assert viewer.get("/partials/settings").status_code == 401
+    grid = viewer.get("/partials/grid").text
+    assert grid.count('href="/cameras"') == 1
+    assert grid.index('href="/cameras"') < grid.index("Alpha")
+    assert 'href="/cameras"' not in editor.get("/partials/grid?edit=1").text
+    home = viewer.get("/").text
+    assert "relay.example.org" not in home and home.count('href="/cameras"') == 2
+    assert viewer.get("/?q=cameras", follow_redirects=False).headers["location"] == "/cameras"
+    player = viewer.get("/cameras")
+    assert player.headers["cache-control"] == "no-store"
+    assert player.text.count('class="feed"') == 2
+    assert 'data-stream="gate 2"' in player.text and "&lt;south&gt;" in player.text
+    assert 'data-relay="https://relay.example.org:8443/video"' in player.text
+
+    # Older clients omit the field. Their header edits must preserve all feeds.
+    editor.post("/edit/header", json={"version": version(editable), "name": "Ada"})
+    assert TestClient(create_app(editable)).get("/cameras").text == player.text
+    changed = {"relay": "http://relay.example.org", "feeds": [{"name": "Deck", "stream": "d"}]}
+    editor.post("/edit/header", json={**body, "version": version(editable), "cameras": changed})
+    assert "Deck" in viewer.get("/cameras").text and "pond" not in viewer.get("/cameras").text
+    path.write_text("cameras: invalid")
+    assert "Deck" in viewer.get("/cameras").text
+    path.write_text(saved)
+    editor.post("/edit/header", json={**body, "version": version(editable), "cameras": None})
+    assert viewer.get("/cameras").status_code == 404
+    assert "cameras:" not in path.read_text() and 'href="/cameras"' not in viewer.get("/").text
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"relay": "javascript:alert(1)"},
+        {"relay": "https://user@relay.example.org"},
+        {"relay": "https://relay.example.org?query"},
+        {"relay": "https://relay.example.org:bad"},
+        {"feeds": []},
+        {"feeds": [{"stream": "  ", "name": "Window"}]},
+        {"feeds": [{"stream": "one", "name": " "}]},
+        {"feeds": [{"stream": "rtsp://relay.example.org/path", "name": "Window"}]},
+        {"feeds": [{"stream": "one", "name": "Window"}, {"stream": " one ", "name": "Yard"}]},
+        {"unknown": True},
+    ],
+)
+def test_cameras_refuse_invalid_settings(
+    editable: Settings, editor: TestClient, invalid: dict[str, object]
+) -> None:
+    body = {"version": version(editable), "cameras": camera_config() | invalid}
+    assert editor.post("/edit/header", json=body).status_code == 422
+    assert (editable.data_dir / "page.yaml").read_text() == PAGE

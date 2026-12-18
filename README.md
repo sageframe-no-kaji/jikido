@@ -88,7 +88,7 @@ Python 3.12+ with uv. FastAPI serves the pages and the push API. Jinja2 renders 
 
 | File | Holds | Edited by |
 |---|---|---|
-| `page.yaml` | header settings, groups and order, widget columns, icons, bookmarks, services, hosts, notes, dismissed items | edit mode or by hand |
+| `page.yaml` | header settings, optional [go2rtc cameras](docs/page.md#cameras), groups and order, widget columns, icons, bookmarks, services, hosts, notes, dismissed items | edit mode or by hand |
 | `tasks.md` | lists, one per `##` section | the page or by hand |
 | `messages.txt` | daily messages, separated by `---` | the page or by hand |
 | `icons/` | your own icons | edit mode or by hand |

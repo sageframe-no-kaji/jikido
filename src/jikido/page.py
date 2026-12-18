@@ -17,6 +17,8 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    HttpUrl,
+    StringConstraints,
     ValidationError,
     field_validator,
     model_validator,
@@ -232,8 +234,34 @@ class Widgets(Strict):
         return {"left": left, "right": right}
 
 
+class CameraFeed(Strict):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    # Only configured stream aliases, never a source URL or a relay command.
+    stream: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[\w .-]+$")]
+
+
+class Cameras(Strict):
+    relay: str
+    feeds: list[CameraFeed] = Field(min_length=1)
+
+    @field_validator("relay")
+    @classmethod
+    def base_url(cls, value: str) -> str:
+        value = value.strip()
+        if not re.match(r"^https?://[^/]", value, re.I) or re.search(r"[\\\s?#@]", value):
+            raise ValueError("enter an HTTP or HTTPS base address without credentials or a query")
+        return str(HttpUrl(value)).rstrip("/")
+
+    @model_validator(mode="after")
+    def distinct_streams(self) -> "Cameras":
+        if len({feed.stream for feed in self.feeds}) != len(self.feeds):
+            raise ValueError("each camera needs a different stream ID")
+        return self
+
+
 class Page(Strict):
     header: Header = Field(default_factory=Header)
+    cameras: Cameras | None = None
     links: Links = Field(default_factory=Links)
     columns: list[list[Group]] = []
     widgets: Widgets = Field(default_factory=Widgets)
