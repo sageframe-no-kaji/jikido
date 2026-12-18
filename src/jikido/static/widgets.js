@@ -31,6 +31,13 @@ function widgetFold(key, value) {
   }
 }
 
+// Identify a hidden widget on hover and to screen readers, including urgent subjects.
+function widgetLabel(title, collapsed, subjects) {
+  if (!collapsed) return "Hide " + title;
+  const names = Array.from(subjects, (item) => item.textContent).join(", ");
+  return "Show " + title + (names ? " (" + names + ")" : "");
+}
+
 // Called for the initial page, each HTMX side swap and the HTML returned by list edits.
 function bindWidgetEyes(root) {
   for (const eye of root.querySelectorAll(".widget-eye")) {
@@ -38,18 +45,13 @@ function bindWidgetEyes(root) {
     const title = widget.querySelector("h2").textContent;
     const key = eye.dataset.widget;
     const version = widgetVersion(widget);
-    const summary = widget.querySelector(".alert-summary");
-    if (summary) {
-      const subjects = Array.from(widget.querySelectorAll(".what"), (item) => item.textContent);
-      summary.textContent = subjects.length + " · " + subjects.join(", ");
-    }
+    const subjects = key === "act-now" ? widget.querySelectorAll(".what") : [];
     function display(collapsed) {
       widget.classList.toggle("collapsed", collapsed);
       eye.setAttribute("aria-expanded", String(!collapsed));
-      eye.title = (collapsed ? "Expand " : "Collapse ") + title;
+      eye.title = widgetLabel(title, collapsed, subjects);
       eye.setAttribute("aria-label", eye.title);
       eye.firstElementChild.className = collapsed ? "mdi mdi-eye-off-outline" : "mdi mdi-eye-outline";
-      if (summary) summary.hidden = !collapsed;
     }
     const saved = widgetFold(key);
     const folded = saved === version && !widget.querySelector(".notice");

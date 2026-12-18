@@ -134,7 +134,7 @@ img.icon { object-fit: contain; padding: 0.15rem; }
 .side > * + * { margin-top: 1.25rem; }
 .widget { padding: 0.6rem 0.9rem; background: var(--box); border: 1px solid var(--rule); border-radius: 4px; }
 
-/* Act-now: never hidden, gone when nothing is red. */
+/* An urgent problem always leaves a red indicator until it clears. */
 .act-now { border-left: 3px solid var(--red); }
 .widget ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
 /* The X on a yellow line: hides it until midnight. Red has none. */
@@ -158,10 +158,14 @@ img.icon { object-fit: contain; padding: 0.15rem; }
 }
 .widget-eye:hover, .widget-eye:focus-visible { color: var(--ink); background: var(--rule); }
 .widget-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.widget.collapsed > .widget-heading { margin-bottom: 0; }
-.side .widget.collapsed > :not(.widget-heading, .alert-summary) { display: none; }
-.widget.act-now h2, .alert-summary { color: var(--red); }
-.alert-summary { margin-top: 0.2rem; font-size: 0.9rem; }
+.widget.collapsed {
+  width: fit-content; margin-inline: auto 0.4rem; padding: 0;
+  border: 0; background: transparent;
+}
+.widget.collapsed > .widget-heading, .widget.collapsed .widget-eye { margin: 0; }
+.side .widget.collapsed > :not(.widget-heading), .widget.collapsed h2 { display: none; }
+.widget.collapsed + .widget.collapsed { margin-top: 0; }
+.widget.act-now h2, .widget.act-now.collapsed .widget-eye { color: var(--red); }
 .widget a { text-decoration: underline; text-underline-offset: 3px; }
 .widget a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .maintenance { border-left: 3px solid var(--yellow); }
@@ -397,6 +401,10 @@ body.editing .menu-tools { display: flex; flex-wrap: wrap; align-items: center; 
 /* Below the lists, signed in: two small grey icons, and nothing else. */
 .side .list-tools { display: flex; align-items: center; justify-content: flex-end; gap: 0.15rem; margin-top: 0.4rem; }
 .side .list-tools:first-child { margin-top: 0; }
+/* The shared list tools disappear with the last open list. Never hide a draft or error. */
+.side:has(.list.collapsed):not(:has(.list:not(.collapsed))) > .list-tools:not(:has(.list-name, .notice)) {
+  display: none;
+}
 .list-tools [hidden] { display: none; }
 .side .list-tools .notice { flex: 1; margin: 0; }
 .list-tools button, .list-tools a {

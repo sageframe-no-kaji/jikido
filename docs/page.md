@@ -174,9 +174,10 @@ the first group. `widgets:` names which go left and which go right, top to botto
 the centre keeps its width. A window too narrow for three columns puts the left's widgets
 between the header and the grid and the right's below the grid.
 
-The eye beside a widget's title folds its contents away. The crossed eye brings them back.
-Each browser remembers these choices separately. Folding a widget leaves its data alone.
-Act-now keeps a red summary with the count and subjects, and opens when the problems change.
+Tap the eye beside a widget's title to hide the entire widget. Only the crossed eye
+remains. Hover over it to see the widget's name or tap it to bring the widget back.
+Each browser remembers these choices separately. The Act now eye stays red, and the
+widget reopens when the problems change.
 
 | Widget | Shows | Quiet when |
 |---|---|---|

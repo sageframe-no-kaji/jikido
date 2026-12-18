@@ -1,7 +1,6 @@
 {% if act_now %}
 <section class="widget act-now" aria-label="Act now">
   {{ heading("act-now", "Act now") }}
-  <p class="alert-summary" hidden></p>
   {% with lines = act_now %}{% include "widgets/_lines.html" %}{% endwith %}
 </section>
 {% endif %}

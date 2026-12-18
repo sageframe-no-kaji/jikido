@@ -334,7 +334,7 @@ def test_eyes_follow_widget_keys_through_side_refreshes(client: TestClient, data
         part = client.get(f"/partials/side/{side}").text
         assert re.findall(r'class="widget-eye" data-widget="([^"]+)"', part) == keys
         assert part.count('aria-expanded="true"') == len(keys)
-    assert 'class="alert-summary" hidden' in whole
+    assert "alert-summary" not in whole
     assert f'data-start="{now.isoformat()}"' in whole
 
 
@@ -370,6 +370,10 @@ def test_folds_are_independent_and_changed_alerts_reopen() -> None:
     assert.equal(initial, alert("down", "first"));
     assert.notEqual(initial, alert("slow", "first"));
     assert.notEqual(initial, alert("down", "second"));
+    const names = [{textContent: "Printer"}, {textContent: "Archive"}];
+    assert.equal(page.widgetLabel("Today", true, []), "Show Today");
+    assert.equal(page.widgetLabel("Today", false, []), "Hide Today");
+    assert.equal(page.widgetLabel("Act now", true, names), "Show Act now (Printer, Archive)");
     delete page.localStorage;
     assert.ok(!page.widgetFold("maintenance"));
     page.widgetFold("maintenance", "folded");
