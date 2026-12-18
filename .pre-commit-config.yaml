@@ -40,12 +40,9 @@ repos:
         pass_filenames: false
         always_run: true
 
-      # Success criterion 8: nothing that ships names a private address, host or token.
-      # ho-process/ is excluded until ho-12 decides what happens to it at publish.
+      # Scan the application, examples, tests and release documents.
       - id: sweep
         name: sweep for addresses, hostnames and tokens
         entry: uv run python scripts/sweep.py
         language: system
-        # test_sweep.py holds the sweep's own example addresses.
-        exclude: ^tests/test_sweep\.py$
-        files: ^(README\.md|docs/|defaults/|examples/|src/|tests/|scripts/|Dockerfile|compose\.yaml|\.env\.example)
+        files: ^(README\.md|docs/|defaults/|examples/|src/|tests/|scripts/|LICENSE|pyproject\.toml|Dockerfile|compose\.yaml|\.env\.example)

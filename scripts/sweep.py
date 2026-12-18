@@ -49,7 +49,7 @@ def name_pattern(names: Iterable[str]) -> re.Pattern[str] | None:
     escaped = [re.escape(n) for n in names]
     if not escaped:
         return None
-    return re.compile(r"(?<![\w-])(?:" + "|".join(escaped) + r")(?![\w-])", re.IGNORECASE)
+    return re.compile(r"(?<!\w)(?:" + "|".join(escaped) + r")(?!\w)", re.IGNORECASE)
 
 
 def findings(text: str, names: re.Pattern[str] | None, allow: list[str]) -> list[tuple[int, str]]:

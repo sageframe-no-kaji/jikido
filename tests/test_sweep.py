@@ -72,6 +72,8 @@ def test_listed_names_match_whole_words_any_case() -> None:
     assert sweep.findings("runs on ExampleHost", names, [])
     assert sweep.findings("see jikido.example.net", names, [])
     assert sweep.findings("examplehostish", names, []) == []
+    assert sweep.findings("examplehost-mail", names, [])
+    assert sweep.findings("mail.examplehost", names, [])
 
 
 def test_allowed_phrase_is_removed_before_matching() -> None:

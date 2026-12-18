@@ -1,17 +1,16 @@
 # `page.yaml`
 
-How the page looks. It lives in the data folder and is edited two ways: by hand, and from the
-page in edit mode (the pencil at the top right, behind `JIKIDO_EDIT_PASSWORD`). Edit mode drags
-groups and items; adds, renames and removes groups; adds any service or bookmark to a group with
-the group's **+**, or makes a new link there; changes an item's title (and a link's URL) with its
-pencil, or deletes a link; and, under **settings**, changes the header, its logo and
-`messages.txt`. The logo is chosen from the icons in `icons/`, or uploaded there, and **none**
-removes it. Each
-page edit rewrites the file and keeps every comment written by hand. If the file changed by hand
-since the page read it, the edit is refused and the page reloads. Jikidō reads the file on every refresh, so a saved change shows
-within 30 seconds. A mistake does not
-take the page down: Jikidō keeps showing the last good version and prints one line at the
-bottom of the page naming the problem. Unknown fields are refused, so a typo is reported.
+Edit `page.yaml` in the data folder or select the pencil at the top right to sign in
+with `JIKIDO_EDIT_PASSWORD`. In edit mode, drag groups and items to rearrange them.
+Use a group's **+** to add a service, bookmark or new link. An item's pencil edits
+its title, icon and note, and lets you change a bookmark's URL or delete the link.
+**Settings** controls the header, logo, messages and optional go2rtc cameras.
+
+Page edits preserve comments and check the file version before saving. If someone
+edited the file since you opened it, reopen the editor to see their changes.
+The dashboard refreshes every 30 seconds. If the file contains errors, Jikidō
+reports the problem and continues showing the last valid version it read.
+Unknown fields are refused.
 
 ```yaml
 header:
@@ -64,7 +63,7 @@ icons:                          # an MDI name, or a file in the data folder's ic
   vine: sprout
 
 notes:                          # what act-now says to do when the item is red
-  paperless: restart the stack in Komodo
+  paperless: check the document service on the host
 
 dismissed: [old-wiki]           # inventory services kept out of edit mode's New pane
 ```
@@ -112,7 +111,7 @@ written.
 Open **Settings → Cameras**, enter the go2rtc address, then choose **Add camera** for
 each feed. Enter the name to show and the stream ID configured in go2rtc. Save to
 show Cameras in the menu, in the search bar and above the first group's links.
-Remove every camera and save to turn it off. A hand-written section looks like this
+Remove every camera and save to turn it off. You can also add this section by hand.
 
 ```yaml
 cameras:
@@ -134,7 +133,10 @@ go2rtc player. Jikidō stores the configuration only.
 
 ## The message
 
-With `messages` on, the header shows one entry from `messages.txt`. The entries take turns in
+With `messages` on, the header shows a rotating prompt from the bundled defaults.
+To replace the prompts, edit Messages in Settings or create `messages.txt` in the data
+folder. Separate entries with a line of `---`. A final line starting with `— ` gives
+the attribution. The entries take turns in
 file order, one per slot of `message_every` minutes counted on the page's clock, and every
 browser shows the same one.
 
@@ -215,7 +217,7 @@ widget reopens when the problems change.
 | `list:<list>` | one list from [`tasks.md`](lists.md): its heading, unticked items and [generated items](lists.md#generated-items) | never; an empty list shows its heading |
 | `panel:<panel>` | one [pushed panel](panels.md): its title and lines | it has no line to show, or has never been pushed |
 
-Act-now cannot be hidden: when neither side names it, it heads the left. A widget named twice is
+When neither side names `act-now`, it heads the left column. A widget named twice is
 refused. Maintenance defaults to the left unless placed elsewhere. When no report widget is
 named, `reports` defaults to the left, below Maintenance. Naming `report:<reporter>` replaces that automatic
 set with your selection; unselected failures still appear in act-now or maintenance.
@@ -236,8 +238,8 @@ Reporter actions and links take precedence over an item's note at the winning se
 
 Each yellow line has an ×. It hides that line, and the yellow on the item it names, until midnight
 in the page's time zone. A dismissal is for one subject and one problem, so a different problem
-on the same subject shows at once. Red lines have no ×: act-now cannot be hidden. No password is
-needed. Dismissals are kept in `dismissed-yellow.json` in the data folder and survive a restart.
+on the same subject shows at once. Red lines have no ×. Hiding the Act now widget with its eye leaves red items red.
+No password is needed to dismiss a warning. Dismissals are kept in `dismissed-yellow.json` in the data folder and survive a restart.
 
 ## New services
 

@@ -35,6 +35,7 @@ def test_defaults_parse() -> None:
     shipped = parse((DEFAULTS_DIR / "messages.txt").read_text(encoding="utf-8"))
     assert len(shipped) > 100
     assert all(m.text for m in shipped)
+    assert len({m.text for m in shipped}) == len(shipped)
 
 
 def test_source_prefers_the_dataset(tmp_path: Path) -> None:

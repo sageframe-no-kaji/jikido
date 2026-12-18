@@ -95,7 +95,17 @@ configs/config.yaml
 configs/config.local.yaml
 
 # ─── Ho System build record and private prompts ─────────────────────────
-# Private repo: ho-process/ and metadata/ are tracked. Revisit at ho-12 (publish).
+# Internal notes, local tooling and nested repositories stay outside the public tree.
+/ho-process-private
+/ho-process
+/metadata
+/.impeccable/
+/.worktreeinclude
+/AGENTS.md
+/CLAUDE.md
+/scripts/deploy.sh
+/deploy.env.example
+/.sweep-allow
 prompts/
 /Agent-Tasks/
 
@@ -106,7 +116,6 @@ data/
 
 # One deployer's private names for scripts/sweep.py; never committed
 .sweep-names
-!deploy.env.example
 
 # Local project tracking metadata
 /.*.json
