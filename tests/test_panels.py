@@ -214,6 +214,7 @@ def test_a_panel_shows_its_lines_signed_out(settings: Settings, data: Path) -> N
     html = panel_html(client.get("/").text)
     assert shown_keys(html) == ["garden", "shed", "pond"]
     assert '<h2><a href="https://projects.example.com/">Projects</a></h2>' in html
+    assert 'data-widget="panel:projects"' in html
     assert '<a href="https://g.example.com/">Garden</a>' in html
     assert "Plan &lt;b&gt;the beds&lt;/b&gt;" in html
     assert '<span class="note">dev</span>' in html

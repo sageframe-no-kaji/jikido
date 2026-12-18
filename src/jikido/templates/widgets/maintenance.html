@@ -1,6 +1,6 @@
 {% if maintenance %}
 <section class="widget maintenance" aria-label="Maintenance">
-  <h2>Maintenance</h2>
+  {{ heading("maintenance", "Maintenance") }}
   {% with lines = maintenance %}{% include "widgets/_lines.html" %}{% endwith %}
 </section>
 {% endif %}

@@ -1,6 +1,6 @@
-{% for report in reports %}
+{% for reporter, report in reports %}
 <section class="widget report" aria-label="Report: {{ report.title }}">
-  <h2>{{ report.title }}</h2>
+  {{ heading("report:" ~ reporter, report.title) }}
   {% with lines = report.lines %}{% include "widgets/_lines.html" %}{% endwith %}
 </section>
 {% endfor %}

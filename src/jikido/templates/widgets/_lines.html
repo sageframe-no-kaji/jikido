@@ -1,6 +1,6 @@
 <ul>
   {% for line, since in lines %}
-  <li>{% if line.state == "warn" %}<button type="button" class="dismiss"
+  <li{% if line.state == "fail" %} data-start="{{ line.since.isoformat() }}"{% endif %}>{% if line.state == "warn" %}<button type="button" class="dismiss"
       hx-post="/dismiss?subject={{ line.subject|urlencode }}&amp;problem={{ line.problem|urlencode }}"
       hx-swap="none" aria-label="Dismiss until tomorrow" title="Dismiss until tomorrow">×</button>{% endif %}<span class="what">{{ line.title }}</span> {{ line.problem }} since {{ since }}
     {% if line.where or line.link %}<span class="where">{% if line.link %}<a href="{{ line.link }}">{{ line.where or 'Open details' }}</a>{% else %}{{ line.where }}{% endif %}</span>{% endif %}

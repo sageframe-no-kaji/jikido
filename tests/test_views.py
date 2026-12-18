@@ -4,6 +4,8 @@ devices page."""
 import html as html_module
 import json
 import re
+import shutil
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urljoin
@@ -312,6 +314,69 @@ def test_widgets_go_where_page_yaml_puts_them(client: TestClient, dataset: Path)
     assert 'id="side-left"' in whole and 'id="side-right"' in whole
     assert whole.index("act-now") > whole.index('id="side-right"')
     assert client.get("/partials/side/middle").status_code == 422
+
+
+def test_eyes_follow_widget_keys_through_side_refreshes(client: TestClient, dataset: Path) -> None:
+    (dataset / "tasks.md").write_text("## Today\n- [ ] read\n## Later\n")
+    watch = client.app.state.watch  # type: ignore[attr-defined]  # Starlette types .app as ASGIApp
+    now = datetime.now(UTC)
+    watch.publish(
+        "checker",
+        {host("one"): Finding("fail", "down", now), host("two"): Finding("warn", "late", now)},
+    )
+    whole = client.get("/").text
+    assert "/static/widgets.js?v=" in whole
+    assert whole.count('class="widget-eye"') == 4
+    for side, keys in [
+        ("left", ["act-now", "maintenance"]),
+        ("right", ["list:today", "list:later"]),
+    ]:
+        part = client.get(f"/partials/side/{side}").text
+        assert re.findall(r'class="widget-eye" data-widget="([^"]+)"', part) == keys
+        assert part.count('aria-expanded="true"') == len(keys)
+    assert 'class="alert-summary" hidden' in whole
+    assert f'data-start="{now.isoformat()}"' in whole
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_folds_are_independent_and_changed_alerts_reopen() -> None:
+    script = """
+    const assert = require("node:assert/strict");
+    const vm = require("node:vm");
+    const source = require("node:fs").readFileSync(process.argv[1], "utf8");
+    const store = new Map();
+    const browser = () => {
+      const context = {localStorage: {
+        getItem: key => store.get(key),
+        setItem: (key, value) => store.set(key, value),
+        removeItem: key => store.delete(key)
+      }};
+      vm.runInNewContext(source, context);
+      return context;
+    };
+    const page = browser();
+    page.widgetFold("list:projects", "folded");
+    assert.equal(browser().widgetFold("list:projects"), "folded");
+    assert.ok(!browser().widgetFold("panel:projects"));
+    page.widgetFold("list:projects", null);
+    assert.ok(!browser().widgetFold("list:projects"));
+    const alert = (problem, start) => page.widgetVersion({
+      classList: {contains: () => true},
+      querySelectorAll: () => [{
+        textContent: problem, dataset: {start}, querySelector: () => null,
+      }],
+    });
+    const initial = alert("down", "first");
+    assert.equal(initial, alert("down", "first"));
+    assert.notEqual(initial, alert("slow", "first"));
+    assert.notEqual(initial, alert("down", "second"));
+    delete page.localStorage;
+    assert.ok(!page.widgetFold("maintenance"));
+    page.widgetFold("maintenance", "folded");
+    assert.equal(page.widgetFold("maintenance"), "folded");
+    assert.ok(!browser().widgetFold("maintenance"));
+    """
+    subprocess.run(["node", "-e", script, PACKAGE_DIR / "static" / "widgets.js"], check=True)
 
 
 DEVICES = """\

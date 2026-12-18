@@ -150,6 +150,7 @@ def test_the_list_shows_its_generated_items(
     push(client, STATE_MEMORY)
     right = client.get("/partials/side/right").text
     next_up = widget(right, "Sageframe next")
+    assert 'data-widget="list:sageframe-next"' in next_up
     assert made(next_up) == [ORCHARD, ATTIC]  # escaped, as sent
     assert f'title="{ATTIC}"' in next_up  # the whole text, when two lines cut it short
     assert made(widget(right, "Today")) == []

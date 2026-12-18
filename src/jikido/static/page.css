@@ -145,7 +145,23 @@ img.icon { object-fit: contain; padding: 0.15rem; }
 .widget .what { font-weight: 700; }
 .widget .where { display: block; color: var(--accent); font-size: 0.85rem; }
 .widget { overflow-wrap: anywhere; }
-.widget h2 { margin: 0 0 0.5rem; font-size: 1rem; font-weight: 700; }
+.widget-heading { display: flex; align-items: center; gap: 0.4rem; }
+.widget-heading:not(:last-child) { margin-bottom: 0.5rem; }
+.widget h2 { margin: 0; min-width: 0; flex: 1; font-size: 1rem; font-weight: 700; }
+.widget-eye {
+  flex: none; width: 2rem; height: 2rem; margin: -0.35rem -0.5rem -0.35rem 0;
+  border: 0; border-radius: 4px; background: none; color: var(--accent);
+  font-size: 0.95rem; padding: 0; cursor: pointer;
+}
+@media (pointer: coarse) {
+  .widget-eye { width: 2.5rem; height: 2.5rem; margin-block: -0.5rem; }
+}
+.widget-eye:hover, .widget-eye:focus-visible { color: var(--ink); background: var(--rule); }
+.widget-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.widget.collapsed > .widget-heading { margin-bottom: 0; }
+.side .widget.collapsed > :not(.widget-heading, .alert-summary) { display: none; }
+.widget.act-now h2, .alert-summary { color: var(--red); }
+.alert-summary { margin-top: 0.2rem; font-size: 0.9rem; }
 .widget a { text-decoration: underline; text-underline-offset: 3px; }
 .widget a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .maintenance { border-left: 3px solid var(--yellow); }
@@ -437,7 +453,7 @@ body.editing .menu-tools { display: flex; flex-wrap: wrap; align-items: center; 
 .widget.panel .panel-hide:focus-visible, .widget.panel .panel-show:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .widget.panel .panel-hide, .widget.panel .panel-hidden, .widget.panel.only-hidden { display: none; }
 body.editing .widget.panel .panel-hide { display: inline-block; }
-body.editing .widget.panel .panel-hidden, body.editing .widget.panel.only-hidden { display: block; }
+body.editing .widget.panel:not(.collapsed) .panel-hidden, body.editing .widget.panel.only-hidden { display: block; }
 .widget.panel .panel-hidden { margin-top: 0.6rem; font-size: 0.85rem; color: var(--accent); }
 .widget.panel .panel-hidden summary { cursor: pointer; }
 .widget.panel .panel-hidden ul { margin-top: 0.4rem; gap: 0.3rem; }

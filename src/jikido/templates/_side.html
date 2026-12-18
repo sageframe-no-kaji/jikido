@@ -1,8 +1,19 @@
+{% macro heading(key, title, link=None) -%}
+  <div class="widget-heading">
+    <h2>{% if link %}<a href="{{ link }}">{{ title }}</a>{% else %}{{ title }}{% endif %}</h2>
+    <button type="button" class="widget-eye" data-widget="{{ key }}" hidden
+            aria-label="Collapse {{ title }}" aria-expanded="true">
+      <span class="mdi mdi-eye-outline" aria-hidden="true"></span>
+    </button>
+  </div>
+{%- endmacro %}
 {% for widget in widgets %}
   {% if widget == "reports" %}
-    {% with reports = report_widgets.values() %}{% include "widgets/reports.html" %}{% endwith %}
+    {% with reports = report_widgets.items() %}{% include "widgets/reports.html" %}{% endwith %}
   {% elif widget.startswith("report:") %}
-    {% with reports = [report_widgets[widget[7:]]] if widget[7:] in report_widgets else [] %}{% include "widgets/reports.html" %}{% endwith %}
+    {% if widget[7:] in report_widgets %}
+      {% with reports = [(widget[7:], report_widgets[widget[7:]])] %}{% include "widgets/reports.html" %}{% endwith %}
+    {% endif %}
   {% elif widget.startswith("list:") %}
     {% with tasklist = lists.get(widget[5:]) %}{% if tasklist %}{% include "widgets/list.html" %}{% endif %}{% endwith %}
     {% if list_tools and widget == last_list %}{% include "widgets/_list_tools.html" %}{% endif %}

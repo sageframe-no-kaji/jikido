@@ -76,6 +76,7 @@ function reload(side) {
 
 // After any redraw of a side column: drag on each list, and the undos back in their places.
 function prepare(root) {
+  bindWidgetEyes(root);
   for (const list of root.querySelectorAll(".widget.list[data-editable] ul.items, .widget.list[data-editable] ul.subs")) {
     window.Sortable.create(list, {
       draggable: list.matches(".subs") ? "li.sub" : "li.top",

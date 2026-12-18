@@ -4,7 +4,7 @@
    with nothing to show is absent, except in edit mode when it has hidden lines. #}
 {% if panel.lines or panel.hidden %}
 <section class="widget panel{% if not panel.lines %} only-hidden{% endif %}" aria-label="Panel: {{ panel.title }}" data-panel="{{ name }}">
-  <h2>{% if panel.link %}<a href="{{ panel.link }}">{{ panel.title }}</a>{% else %}{{ panel.title }}{% endif %}</h2>
+  {{ heading("panel:" ~ name, panel.title, panel.link) }}
   {% if panel.lines %}
   <ul class="lines">
     {% for line in panel.lines %}

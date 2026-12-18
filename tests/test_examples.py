@@ -50,7 +50,8 @@ def test_the_page_alone_pings_its_hosts(settings: Settings) -> None:
     assert 'data-key="photos" class="fail"' in grid and 'data-key="notes" class="fail"' in grid
     assert 'data-key="printer">' in grid  # check: false, so no dot
     left = client.get("/partials/side/left").text
-    assert left.count("<li>") == 1
+    assert left.count("</li>") == 1
+    assert f'data-start="{down.isoformat()}"' in left
     assert "not answering ping since 2 Jan 09:30" in left and "2 services on it" in left
 
 

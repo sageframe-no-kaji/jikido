@@ -14,7 +14,7 @@
 {%- endmacro %}
 <section class="widget list{% if lists_editable and not can_edit_lists %} sign-in{% endif %}" aria-label="List: {{ tasklist.title }}"{% if can_edit_lists %}
          data-key="{{ tasklist.key }}" data-fingerprint="{{ fingerprint }}" data-editable{% endif %}>
-  <h2>{{ tasklist.title }}</h2>
+  {{ heading("list:" ~ tasklist.key, tasklist.title) }}
   {% if refused.get(tasklist.key) %}<p class="notice">{{ refused[tasklist.key] }}</p>{% endif %}
   {% if tasklist.open or can_edit_lists %}
   <ul class="items">

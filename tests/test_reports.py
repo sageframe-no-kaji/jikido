@@ -340,6 +340,11 @@ def test_a_report_widget_shows_only_what_is_not_shown(
     watch.publish("checker", {"host:box": Finding("fail", "not answering ping", datetime.now(UTC))})
     left = client.get("/partials/side/left").text
     assert left.count("disk &lt;full&gt;") == 1 and "Box &lt;health&gt;" in left
+    assert 'data-widget="report:health-box"' in left
+    (settings.data_dir / "page.yaml").write_text(
+        (settings.data_dir / "page.yaml").read_text() + "widgets: {right: [report:health-box]}\n"
+    )
+    assert 'data-widget="report:health-box"' in client.get("/partials/side/right").text
     assert "<full>" not in left
 
 
